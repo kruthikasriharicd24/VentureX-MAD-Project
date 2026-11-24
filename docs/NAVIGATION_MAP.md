@@ -4,30 +4,34 @@
 
 | Path | Screen | Notes |
 |---|---|---|
-| `/splash` | `SplashScreen` | Branded splash; after ~1.1 s goes to `/` or `/login` |
-| `/login` | `AuthScreen(false)` | Demo-account fill button |
+| `/splash` | `SplashScreen` | Finite branded reveal; after ~1.1 s routes to `/`, `/onboarding` or `/login` |
+| `/onboarding` | `OnboardingScreen` | Three-page first-run story; completes once then opens `/login` |
+| `/login` | `AuthScreen(false)` | Exact `Email`, `Password`, `Sign in`, `Use demo account` labels |
 | `/register` | `AuthScreen(true)` | Local account creation |
-| `/` | `DashboardScreen` | Home tab inside `MainShell` |
-| `/companies` | `CompaniesScreen` | Directory tab; FAB → `/add-company` |
-| `/companies/:companyId` | `CompanyDetailScreen` | Reviews, aspects, write/edit review |
+| `/` | `DashboardScreen` | Home tab inside `MainShell`; metrics, charts, watchlist, latest feedback |
+| `/companies` | `CompaniesScreen` | Directory tab; FAB → `/add-company`; filter sheet and FTS search |
+| `/companies/:companyId` | `CompanyDetailScreen` | Reviews, aspects, bookmark toggle, write/edit review |
 | `/companies/:companyId/reviews/:reviewId` | `ReviewEditorScreen` | `reviewId = 0` means create |
-| `/add-company` | `AddCompanyScreen` | Validated form |
-| `/evaluate` | `EvaluateScreen` | Idea form + demo fill |
-| `/result/:evaluationId` | `ResultScreen` | Gauge, breakdown, share |
+| `/add-company` | `AddCompanyScreen` | Validated form inside the shell |
+| `/evaluate` | `EvaluateScreen` | Idea form, demo fill, live what-if lab |
+| `/result/:evaluationId` | `ResultScreen` | Gauge, radar, confidence, themes, PDF/text share |
 | `/idea/:evaluationId` | `IdeaDetailScreen` | Full saved inputs and scores |
-| `/history` | `HistoryScreen` | List, delete, compare selection |
-| `/compare/:firstId/:secondId` | `CompareScreen` | Side-by-side comparison |
-| `/profile` | `ProfileScreen` | Demo actions, explainability, logout |
+| `/history` | `HistoryScreen` | List, delete/undo, compare selection |
+| `/compare/:firstId/:secondId` | `CompareScreen` | Side-by-side cards, overlaid radar, factor bars |
+| `/profile` | `ProfileScreen` | Demo actions, theme, dynamic colour, biometrics, logout |
+
+Paths are exposed as typed route objects in `lib/core/typed_routes.dart` and mirrored as `VxRoutes` string constants for compatibility.
 
 ## Auth redirect
 
-`buildRouter(AppState)` sets `refreshListenable: app`. The redirect:
+`buildRouter(AppState, settings: SettingsStore)` sets `refreshListenable: app`. The redirect:
 
 1. keeps uninitialised sessions on `/splash`;
-2. sends signed-out users to `/login`;
-3. sends signed-in users away from `/login` and `/register` to `/`;
-4. leaves `/splash` to its own timer so the splash is always visible briefly.
+2. allows `/onboarding` for first-run signed-out users;
+3. sends signed-out users to `/login`;
+4. sends signed-in users away from `/login`, `/register` and `/onboarding` to `/`;
+5. leaves `/splash` to its own timer so the splash is always visible briefly.
 
-## Bottom navigation
+## Adaptive shell
 
-`MainShell` hosts five destinations: Home, Companies, Evaluate, History, Profile. Nested detail screens reuse the shell's selected tab where appropriate; result/compare screens keep History highlighted.
+`MainShell` hosts five destinations: Home, Companies, Evaluate, History, Profile. Phones get a bottom bar. Widths ≥840dp get a navigation rail, a constrained content column and a contextual workspace pane. Nested detail screens reuse the selected tab where appropriate; result/compare screens keep History highlighted. `PopScope` centralises predictive-back behaviour without swallowing system back.

@@ -40,3 +40,10 @@ A three-page animated onboarding story (`/onboarding`) explains Discover → Eva
 - All primary actions and icon buttons have at least 48dp touch targets.
 - `Semantics` labels are attached to charts, scores, progress and state illustrations for TalkBack.
 - Text uses relative theme styles and no fixed-height text containers, so 200% font scaling remains usable.
+
+## Phase 4 additions
+
+- Result screens now share a styled on-device PDF (hero verdict, score bars, formula, inputs, recommendations, competitors, themes, sensitivity and pain points) with the original text report as fallback.
+- Compare renders both ideas on one radar; `VxCompare` inverts competition saturation so a larger polygon always means a stronger opportunity.
+- Company detail has a bookmark action and Home has a Watchlist section with stable keys and quick removal.
+- Dashboard uses `context.select` over a cached `DashboardData`; watchlist changes rebuild only the affected list, not the whole app.

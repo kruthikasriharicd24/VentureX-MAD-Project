@@ -25,11 +25,18 @@ class DashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final settings = context.watch<SettingsStore>();
+    final app = context.read<AppState>();
+    final settings = context.read<SettingsStore>();
     final analytics = context.read<AnalyticsCoordinator>();
-    final data = app.dashboard();
-    final name = app.user?.displayName.split(' ').first ?? 'Founder';
+    final data = context.select<AppState, DashboardData>(
+      (state) => state.dashboard(),
+    );
+    final companies = context.select<AppState, List<CompanyEntity>>(
+      (state) => state.companies,
+    );
+    final name = context.select<AppState, String>(
+      (state) => state.user?.displayName.split(' ').first ?? 'Founder',
+    );
     final topCategory = data.trends.isEmpty
         ? null
         : data.trends.reduce((a, b) =>
@@ -122,7 +129,13 @@ class DashboardScreen extends StatelessWidget {
                         charts[1],
                       ],
                     ),
-                  _latestFeedback(context, app, data),
+                  ValueListenableBuilder<List<int>>(
+                    valueListenable: settings.watchlist,
+                    builder: (context, watched, _) =>
+                        _watchlist(context, app, companies, watched),
+                  ),
+                  const SizedBox(height: VxTokens.spaceMd),
+                  _latestFeedback(context, companies, data),
                   const SizedBox(height: VxTokens.spaceLg),
                 ],
               ),
@@ -262,7 +275,113 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _latestFeedback(BuildContext context, AppState app, DashboardData data) {
+  Widget _watchlist(
+    BuildContext context,
+    AppState app,
+    List<CompanyEntity> companies,
+    List<int> watched,
+  ) {
+    final items = <CompanySummary>[];
+    for (final id in watched) {
+      if (!companies.any((company) => company.id == id)) continue;
+      final summary = app.summaryFor(id);
+      if (summary != null) items.add(summary);
+      if (items.length == 4) break;
+    }
+
+    void browse() => context.go(VxRoutes.companies);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        VxSectionHeader(
+          icon: Icons.bookmark_border,
+          title: 'Watchlist',
+          subtitle: 'Companies you want to revisit',
+          actionLabel: 'Browse companies',
+          onAction: browse,
+        ),
+        const SizedBox(height: VxTokens.spaceSm),
+        if (items.isEmpty)
+          VxTonalCard(
+            child: VxEmptyState(
+              title: 'Your watchlist is empty.',
+              message: 'Bookmark a company from its detail page to keep it here.',
+              icon: Icons.bookmark_border,
+              actionLabel: 'Browse companies',
+              onAction: browse,
+            ),
+          )
+        else
+          ...items.map(
+            (summary) => Padding(
+              key: ValueKey('watch-${summary.company.id}'),
+              padding: const EdgeInsets.only(bottom: VxTokens.spaceSm),
+              child: VxTonalCard(
+                onTap: () =>
+                    context.go(VxRoutes.companyDetail(summary.company.id)),
+                child: Row(
+                  children: [
+                    CompanyAvatar(
+                      name: summary.company.name,
+                      category: summary.company.category,
+                    ),
+                    const SizedBox(width: VxTokens.spaceMd),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            summary.company.name,
+                            style: VxType.cardTitle(context),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            summary.company.category,
+                            style: VxType.caption(context),
+                          ),
+                          const SizedBox(height: VxTokens.spaceXs),
+                          Wrap(
+                            spacing: VxTokens.spaceSm,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              VxRatingBar(
+                                  rating: summary.averageRating, size: 13),
+                              VxSentimentPill(
+                                label:
+                                    SentimentScorer.label(summary.sentiment),
+                                score: summary.sentiment,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      key: ValueKey('unwatch-${summary.company.id}'),
+                      tooltip: 'Remove from watchlist',
+                      icon: const Icon(Icons.bookmark),
+                      color: VxColors.primary,
+                      onPressed: () => context
+                          .read<SettingsStore>()
+                          .toggleWatchlist(summary.company.id),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _latestFeedback(
+    BuildContext context,
+    List<CompanyEntity> companies,
+    DashboardData data,
+  ) {
     final reviews = data.recentReviews;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -286,6 +405,7 @@ class DashboardScreen extends StatelessWidget {
         else
           ...reviews.map(
             (review) => Padding(
+              key: ValueKey('review-${review.id}'),
               padding: const EdgeInsets.only(bottom: VxTokens.spaceSm),
               child: VxTonalCard(
                 onTap: () => context.go(VxRoutes.companyDetail(review.companyId)),
@@ -293,8 +413,8 @@ class DashboardScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     CompanyAvatar(
-                      name: _companyName(app, review.companyId),
-                      category: _companyCategory(app, review.companyId),
+                      name: _companyName(companies, review.companyId),
+                      category: _companyCategory(companies, review.companyId),
                     ),
                     const SizedBox(width: VxTokens.spaceMd),
                     Expanded(
@@ -302,7 +422,7 @@ class DashboardScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _companyName(app, review.companyId),
+                            _companyName(companies, review.companyId),
                             style: VxType.cardTitle(context),
                           ),
                           const SizedBox(height: 3),
@@ -339,15 +459,15 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  String _companyName(AppState app, int id) {
-    for (final company in app.companies) {
+  String _companyName(List<CompanyEntity> companies, int id) {
+    for (final company in companies) {
       if (company.id == id) return company.name;
     }
     return 'Unknown company';
   }
 
-  String _companyCategory(AppState app, int id) {
-    for (final company in app.companies) {
+  String _companyCategory(List<CompanyEntity> companies, int id) {
+    for (final company in companies) {
       if (company.id == id) return company.category;
     }
     return 'SaaS';

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
+import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/logic/aspects.dart';
 import 'package:venturex/logic/sentiment.dart';
@@ -22,6 +23,7 @@ class CompanyDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final settings = context.read<SettingsStore>();
     final summary = app.summaryFor(companyId);
 
     if (summary == null) {
@@ -45,6 +47,24 @@ class CompanyDetailScreen extends StatelessWidget {
             SliverAppBar(
               expandedHeight: 270,
               pinned: true,
+              actions: [
+                ValueListenableBuilder<List<int>>(
+                  valueListenable: settings.watchlist,
+                  builder: (context, watched, _) => IconButton(
+                    key: ValueKey('watch-${company.id}'),
+                    tooltip: watched.contains(company.id)
+                        ? 'Remove from watchlist'
+                        : 'Add to watchlist',
+                    icon: Icon(
+                      watched.contains(company.id)
+                          ? Icons.bookmark
+                          : Icons.bookmark_border,
+                      color: Colors.white,
+                    ),
+                    onPressed: () => settings.toggleWatchlist(company.id),
+                  ),
+                ),
+              ],
               flexibleSpace: FlexibleSpaceBar(
                 collapseMode: CollapseMode.pin,
                 background: Container(

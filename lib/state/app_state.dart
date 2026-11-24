@@ -22,6 +22,11 @@ class AppState extends ChangeNotifier {
   UserEntity? user;
   bool demoMode = false;
 
+  DashboardData? _dashboardCache;
+  List<CompanyEntity>? _cachedCompanies;
+  List<ReviewEntity>? _cachedReviews;
+  List<EvaluationEntity>? _cachedEvaluations;
+
   Future<void> initialize() async {
     await repository.initialize();
     user = await repository.currentUser;
@@ -95,7 +100,38 @@ class AppState extends ChangeNotifier {
     return items;
   }
 
+  /// Cached derived read model. The repository swaps list instances whenever
+  /// data changes, so identity checks are enough to invalidate the cache and
+  /// selectors can skip rebuilds for unrelated notifications (demo mode, user,
+  /// form state).
   DashboardData dashboard() {
+    final currentCompanies = companies;
+    final currentReviews = reviews;
+    final currentEvaluations = evaluations;
+    final cache = _dashboardCache;
+    if (cache != null &&
+        identical(currentCompanies, _cachedCompanies) &&
+        identical(currentReviews, _cachedReviews) &&
+        identical(currentEvaluations, _cachedEvaluations)) {
+      return cache;
+    }
+    final data = _buildDashboard(
+      currentCompanies,
+      currentReviews,
+      currentEvaluations,
+    );
+    _dashboardCache = data;
+    _cachedCompanies = currentCompanies;
+    _cachedReviews = currentReviews;
+    _cachedEvaluations = currentEvaluations;
+    return data;
+  }
+
+  DashboardData _buildDashboard(
+    List<CompanyEntity> companies,
+    List<ReviewEntity> reviews,
+    List<EvaluationEntity> evaluations,
+  ) {
     final trends = <CategoryTrend>[];
     for (final category in SeedData.categories) {
       final ids = companies

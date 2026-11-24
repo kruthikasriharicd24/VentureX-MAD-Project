@@ -15,6 +15,7 @@ class SettingsStore {
   static const _biometricsKey = 'settings.biometrics';
   static const _demoModeKey = 'demo_mode';
   static const _onboardingKey = 'settings.onboarding_complete';
+  static const _watchlistKey = 'settings.watchlist';
   static const _analyticsKey = 'settings.analytics_cache';
   static const String lastUpdatedKey = 'settings.analytics_last_updated';
 
@@ -23,6 +24,8 @@ class SettingsStore {
   final ValueNotifier<bool> biometrics = ValueNotifier(false);
   final ValueNotifier<bool> demoMode = ValueNotifier(false);
   final ValueNotifier<bool> onboardingComplete = ValueNotifier(false);
+  final ValueNotifier<List<int>> watchlist =
+      ValueNotifier<List<int>>(const <int>[]);
   final ValueNotifier<DateTime?> lastUpdated = ValueNotifier(null);
 
   Future<void> load() async {
@@ -31,6 +34,12 @@ class SettingsStore {
     biometrics.value = _prefs.getBool(_biometricsKey) ?? false;
     demoMode.value = _prefs.getBool(_demoModeKey) ?? false;
     onboardingComplete.value = _prefs.getBool(_onboardingKey) ?? false;
+    watchlist.value = _prefs
+            .getStringList(_watchlistKey)
+            ?.map(int.tryParse)
+            .whereType<int>()
+            .toList() ??
+        const <int>[];
     final millis = _prefs.getInt(lastUpdatedKey);
     lastUpdated.value = millis == null
         ? null
@@ -62,6 +71,21 @@ class SettingsStore {
     await _prefs.setBool(_onboardingKey, true);
   }
 
+  bool isWatched(int companyId) => watchlist.value.contains(companyId);
+
+  /// Toggles a company in the local watchlist. The write is small and local,
+  /// and the notifier lets only the home/detail widgets rebuild.
+  Future<void> toggleWatchlist(int companyId) async {
+    final next = <int>{...watchlist.value};
+    if (!next.add(companyId)) next.remove(companyId);
+    final ids = next.toList()..sort();
+    watchlist.value = List<int>.unmodifiable(ids);
+    await _prefs.setStringList(
+      _watchlistKey,
+      ids.map((id) => id.toString()).toList(),
+    );
+  }
+
   Future<void> markAnalyticsUpdated(DateTime when) async {
     lastUpdated.value = when;
     await _prefs.setInt(lastUpdatedKey, when.millisecondsSinceEpoch);
@@ -83,6 +107,7 @@ class SettingsStore {
     biometrics.dispose();
     demoMode.dispose();
     onboardingComplete.dispose();
+    watchlist.dispose();
     lastUpdated.dispose();
   }
 }

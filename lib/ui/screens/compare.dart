@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/data/models.dart';
+import 'package:venturex/logic/compare.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
 
@@ -195,25 +196,17 @@ class CompareScreen extends StatelessWidget {
             title: 'Factor radar',
             subtitle: 'A balanced view of both ideas',
           ),
-          Center(
-            child: VxRadarChart(
-              labels: const ['Demand', 'Gap', 'Competition', 'Feasibility'],
-              series: [
-                [
-                  first.marketDemand,
-                  first.painPointGap,
-                  100 - first.competitionSaturation,
-                  first.feasibility,
-                ],
-                [
-                  second.marketDemand,
-                  second.painPointGap,
-                  100 - second.competitionSaturation,
-                  second.feasibility,
-                ],
-              ],
-              colors: const [VxColors.primary, VxColors.secondary],
-              size: wide ? 280 : 230,
+          Semantics(
+            label: 'Overlaid radar comparing ${first.ideaName} and '
+                '${second.ideaName} across demand, gap, competition and '
+                'feasibility',
+            child: Center(
+              child: VxRadarChart(
+                labels: VxCompare.radarLabels,
+                series: VxCompare.radarSeries(first, second),
+                colors: const [VxColors.primary, VxColors.secondary],
+                size: wide ? 280 : 230,
+              ),
             ),
           ),
           const SizedBox(height: VxTokens.spaceXs),

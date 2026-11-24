@@ -14,6 +14,9 @@ void main() {
     await first.setBiometrics(true);
     await first.setDemoMode(true);
     await first.completeOnboarding();
+    await first.toggleWatchlist(9);
+    await first.toggleWatchlist(3);
+    await first.toggleWatchlist(9);
     await first.markAnalyticsUpdated(DateTime.fromMillisecondsSinceEpoch(1234));
 
     final second = SettingsStore(await SharedPreferences.getInstance());
@@ -23,6 +26,9 @@ void main() {
     expect(second.biometrics.value, isTrue);
     expect(second.demoMode.value, isTrue);
     expect(second.onboardingComplete.value, isTrue);
+    expect(second.watchlist.value, [3]);
+    expect(second.isWatched(3), isTrue);
+    expect(second.isWatched(9), isFalse);
     expect(second.lastUpdated.value?.millisecondsSinceEpoch, 1234);
 
     first.dispose();

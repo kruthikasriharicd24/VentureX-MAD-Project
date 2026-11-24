@@ -133,22 +133,24 @@ Validation: `flutter analyze --no-pub` clean; `flutter test --no-pub` 94/94; `fl
 
 **Commit message:** `feat: pdf export, watchlist and performance polish`
 
-- [ ] Styled PDF report via the `pdf` package, shared with `share_plus`.
-- [ ] Side-by-side compare with overlaid radar.
-- [ ] Company watchlist with home section.
-- [ ] Performance pass: stable keys, `derivedStateOf`/selectors, no main-thread DB work.
-- [ ] Skip Glance widget to protect stability.
+- [x] Styled PDF report via the `pdf` package, shared with `share_plus`. Plain-text share is kept as a fallback.
+- [x] Side-by-side compare with overlaid radar. Normalisation lives in `logic/compare.dart` and is unit-tested.
+- [x] Company watchlist with home section. IDs persist in `SettingsStore` and the detail screen has a bookmark toggle.
+- [x] Performance pass: stable keys, `context.select` + cached `DashboardData`, targeted `ValueListenableBuilder` for watchlist, paged SQL and WorkManager cache for DB work off the UI hot path.
+- [x] Skip Glance widget to protect stability.
+
+Validation: `flutter analyze --no-pub` clean; `flutter test --no-pub` 97/97; `flutter build apk --debug --no-pub` and `gradlew assembleDebug` successful. Offline evidence is in `docs/OFFLINE_PROOF.md`; the demo/rubric walkthrough is in `docs/VALIDATION.md`.
 
 ---
 
 ## Final acceptance checklist
 
-- [ ] `flutter test` and widget tests pass (>50 tests)
-- [ ] `flutter analyze` clean
-- [ ] `flutter build apk --debug` and `android/gradlew assembleDebug` pass
-- [ ] No `INTERNET` permission, no API keys, no network packages (grep proof in docs)
-- [ ] Literature review, UI design, navigation, validation, presentation docs and Demo Mode still satisfied
-- [ ] README lists new technologies and algorithms
-- [ ] `docs/ARCHITECTURE.md`, `docs/TECH_STACK.md`, `docs/NAVIGATION_MAP.md` updated
-- [ ] Visual QA screenshots saved to `docs/screenshots/` if a stable emulator/device is available
-- [ ] Phase commits made if Git becomes available
+- [x] `flutter test` and widget tests pass (>50 tests) — 97/97
+- [x] `flutter analyze` clean
+- [x] `flutter build apk --debug` and `android/gradlew assembleDebug` pass
+- [x] No `INTERNET` permission, no API keys, no network packages (grep proof in `docs/OFFLINE_PROOF.md`)
+- [x] Literature review, UI design, navigation, validation, presentation docs and Demo Mode still satisfied
+- [x] README lists new technologies and algorithms
+- [x] `docs/ARCHITECTURE.md`, `docs/TECH_STACK.md`, `docs/NAVIGATION_MAP.md` updated
+- [x] Visual QA checklist saved to `docs/screenshots/README.md`; no stable emulator was kept attached, so capture commands and required views are documented instead
+- [x] Phase commits made with Git at `C:\Program Files\Git\bin\git.exe` (local only)

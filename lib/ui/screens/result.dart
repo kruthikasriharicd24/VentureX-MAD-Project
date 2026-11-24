@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:venturex/core/designsystem/components.dart';
+import 'package:venturex/core/pdf_report.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/logic/aspects.dart';
@@ -12,13 +13,27 @@ import 'package:venturex/logic/viability.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
 
-void _share(EvaluationEntity entity) {
-  SharePlus.instance.share(
-    ShareParams(
-      text: ReportFormatter.asText(entity),
-      subject: 'VentureX report — ${entity.ideaName}',
-    ),
-  );
+Future<void> _share(BuildContext context, EvaluationEntity entity) async {
+  try {
+    await VxPdfReport.share(entity);
+    return;
+  } catch (_) {
+    // Fall back to the original text report if a device cannot prepare/share
+    // the PDF. The feature must remain usable fully offline.
+  }
+  try {
+    await SharePlus.instance.share(
+      ShareParams(
+        text: ReportFormatter.asText(entity),
+        subject: 'VentureX report — ${entity.ideaName}',
+      ),
+    );
+  } catch (_) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not share the report.')),
+    );
+  }
 }
 
 class ResultScreen extends StatelessWidget {
@@ -45,7 +60,7 @@ class ResultScreen extends StatelessWidget {
           IconButton(
             tooltip: 'Share report',
             icon: const Icon(Icons.ios_share),
-            onPressed: () => _share(entity),
+            onPressed: () => _share(context, entity),
           ),
         ],
       ),
@@ -223,7 +238,7 @@ class ResultScreen extends StatelessWidget {
                   label: 'Share report',
                   height: 48,
                   icon: Icons.share,
-                  onPressed: () => _share(entity),
+                  onPressed: () => _share(context, entity),
                 ),
               ),
             ],
@@ -521,7 +536,7 @@ class IdeaDetailScreen extends StatelessWidget {
           IconButton(
             tooltip: 'Share report',
             icon: const Icon(Icons.ios_share),
-            onPressed: () => _share(entity),
+            onPressed: () => _share(context, entity),
           ),
         ],
       ),
