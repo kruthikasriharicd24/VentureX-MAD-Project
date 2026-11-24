@@ -1,41 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:venturex/core/typed_routes.dart';
 import 'package:venturex/state/app_state.dart';
-import 'package:venturex/ui/screens/add_company.dart';
-import 'package:venturex/ui/screens/auth.dart';
-import 'package:venturex/ui/screens/compare.dart';
-import 'package:venturex/ui/screens/company_detail.dart';
-import 'package:venturex/ui/screens/dashboard.dart';
-import 'package:venturex/ui/screens/evaluate.dart';
-import 'package:venturex/ui/screens/history.dart';
-import 'package:venturex/ui/screens/profile.dart';
-import 'package:venturex/ui/screens/review_editor.dart';
-import 'package:venturex/ui/screens/result.dart';
 import 'package:venturex/ui/screens/shell.dart';
-import 'package:venturex/ui/screens/splash.dart';
-import 'package:venturex/ui/screens/companies.dart';
 
-/// Every route in the app, matching the Compose navigation graph.
+/// Path constants kept for compatibility with existing screens and tests.
+/// New code should use the typed route objects in `typed_routes.dart`.
 class VxRoutes {
   VxRoutes._();
 
-  static const String splash = '/splash';
-  static const String login = '/login';
-  static const String register = '/register';
-  static const String home = '/';
-  static const String companies = '/companies';
-  static const String evaluate = '/evaluate';
-  static const String history = '/history';
-  static const String profile = '/profile';
-  static const String addCompany = '/add-company';
+  static const String splash = VxSplashRoute.routePath;
+  static const String login = VxLoginRoute.routePath;
+  static const String register = VxRegisterRoute.routePath;
+  static const String home = VxHomeRoute.routePath;
+  static const String companies = VxCompaniesRoute.routePath;
+  static const String evaluate = VxEvaluateRoute.routePath;
+  static const String history = VxHistoryRoute.routePath;
+  static const String profile = VxProfileRoute.routePath;
+  static const String addCompany = VxAddCompanyRoute.routePath;
 
-  static String companyDetail(int id) => '/companies/$id';
+  static String companyDetail(int id) => VxCompanyDetailRoute(id).location;
   static String reviewEditor(int companyId, int reviewId) =>
-      '/companies/$companyId/reviews/$reviewId';
-  static String ideaResult(int id) => '/result/$id';
-  static String ideaDetail(int id) => '/idea/$id';
-  static String compare(int first, int second) => '/compare/$first/$second';
+      VxReviewEditorRoute(companyId, reviewId).location;
+  static String ideaResult(int id) => VxResultRoute(id).location;
+  static String ideaDetail(int id) => VxIdeaDetailRoute(id).location;
+  static String compare(int first, int second) =>
+      VxCompareRoute(first, second).location;
 
   static const List<String> topLevel = [
     home,
@@ -78,72 +69,73 @@ GoRouter buildRouter(AppState app) {
       ),
     ),
     routes: [
-      GoRoute(path: VxRoutes.splash, builder: (context, state) => const SplashScreen()),
       GoRoute(
-        path: VxRoutes.login,
-        builder: (context, state) => const AuthScreen(isRegister: false),
+        path: VxSplashRoute.routePath,
+        builder: (context, state) => const VxSplashRoute().build(state),
       ),
       GoRoute(
-        path: VxRoutes.register,
-        builder: (context, state) => const AuthScreen(isRegister: true),
+        path: VxLoginRoute.routePath,
+        builder: (context, state) => const VxLoginRoute().build(state),
+      ),
+      GoRoute(
+        path: VxRegisterRoute.routePath,
+        builder: (context, state) => const VxRegisterRoute().build(state),
       ),
       ShellRoute(
         builder: (context, state, child) =>
             MainShell(location: state.matchedLocation, child: child),
         routes: [
-          GoRoute(path: VxRoutes.home, builder: (context, state) => const DashboardScreen()),
           GoRoute(
-            path: VxRoutes.companies,
-            builder: (context, state) => const CompaniesScreen(),
+            path: VxHomeRoute.routePath,
+            builder: (context, state) => const VxHomeRoute().build(state),
+          ),
+          GoRoute(
+            path: VxCompaniesRoute.routePath,
+            builder: (context, state) => const VxCompaniesRoute().build(state),
             routes: [
               GoRoute(
                 path: ':companyId',
-                builder: (context, state) => CompanyDetailScreen(
-                  companyId: int.tryParse(state.pathParameters['companyId'] ?? '') ?? 0,
-                ),
+                builder: (context, state) =>
+                    VxCompanyDetailRoute(0).build(state),
                 routes: [
                   GoRoute(
-                    path: 'reviews/:reviewId',
-                    builder: (context, state) => ReviewEditorScreen(
-                      companyId:
-                          int.tryParse(state.pathParameters['companyId'] ?? '') ?? 0,
-                      reviewId:
-                          int.tryParse(state.pathParameters['reviewId'] ?? '') ?? 0,
-                    ),
+                    path: VxReviewEditorRoute.routePath,
+                    builder: (context, state) =>
+                        const VxReviewEditorRoute(0, 0).build(state),
                   ),
                 ],
               ),
             ],
           ),
-          GoRoute(path: VxRoutes.evaluate, builder: (context, state) => const EvaluateScreen()),
-          GoRoute(path: VxRoutes.history, builder: (context, state) => const HistoryScreen()),
-          GoRoute(path: VxRoutes.profile, builder: (context, state) => const ProfileScreen()),
+          GoRoute(
+            path: VxEvaluateRoute.routePath,
+            builder: (context, state) => const VxEvaluateRoute().build(state),
+          ),
+          GoRoute(
+            path: VxHistoryRoute.routePath,
+            builder: (context, state) => const VxHistoryRoute().build(state),
+          ),
+          GoRoute(
+            path: VxProfileRoute.routePath,
+            builder: (context, state) => const VxProfileRoute().build(state),
+          ),
         ],
       ),
       GoRoute(
-        path: VxRoutes.addCompany,
-        builder: (context, state) => const AddCompanyScreen(),
+        path: VxAddCompanyRoute.routePath,
+        builder: (context, state) => const VxAddCompanyRoute().build(state),
       ),
       GoRoute(
-        path: '/result/:evaluationId',
-        builder: (context, state) => ResultScreen(
-          evaluationId:
-              int.tryParse(state.pathParameters['evaluationId'] ?? '') ?? 0,
-        ),
+        path: VxResultRoute.routePath,
+        builder: (context, state) => VxResultRoute(0).build(state),
       ),
       GoRoute(
-        path: '/idea/:evaluationId',
-        builder: (context, state) => IdeaDetailScreen(
-          evaluationId:
-              int.tryParse(state.pathParameters['evaluationId'] ?? '') ?? 0,
-        ),
+        path: VxIdeaDetailRoute.routePath,
+        builder: (context, state) => VxIdeaDetailRoute(0).build(state),
       ),
       GoRoute(
-        path: '/compare/:firstId/:secondId',
-        builder: (context, state) => CompareScreen(
-          firstId: int.tryParse(state.pathParameters['firstId'] ?? '') ?? 0,
-          secondId: int.tryParse(state.pathParameters['secondId'] ?? '') ?? 0,
-        ),
+        path: VxCompareRoute.routePath,
+        builder: (context, state) => VxCompareRoute(0, 0).build(state),
       ),
     ],
   );

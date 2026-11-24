@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:venturex/core/biometric_service.dart';
 import 'package:venturex/core/routes.dart';
+import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/core/theme.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/state/app_state.dart';
@@ -56,9 +58,26 @@ class ProfileScreen extends StatelessWidget {
     context.go(VxRoutes.login);
   }
 
+  Future<void> _toggleBiometrics(BuildContext context, bool enabled) async {
+    final settings = context.read<SettingsStore>();
+    if (enabled) {
+      final ok = await context.read<BiometricService>().authenticate(
+            reason: 'Confirm it is you before enabling biometric unlock',
+          );
+      if (!ok && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Biometric confirmation was not completed.')),
+        );
+        return;
+      }
+    }
+    await settings.setBiometrics(enabled);
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final settings = context.watch<SettingsStore>();
     final user = app.user;
     if (user == null) return const SizedBox();
 
@@ -248,6 +267,45 @@ class ProfileScreen extends StatelessWidget {
                 value: app.demoMode,
                 onChanged: (value) => app.setDemoMode(value),
               ),
+              const Divider(height: VxSpacing.lg),
+              SectionHeading(
+                  title: 'Appearance & privacy',
+                  subtitle: 'Preferences are stored only on this device'),
+              const SizedBox(height: VxSpacing.sm),
+              DropdownButtonFormField<VxThemeMode>(
+                initialValue: settings.themeMode.value,
+                decoration: const InputDecoration(labelText: 'Theme'),
+                items: const [
+                  DropdownMenuItem(value: VxThemeMode.system, child: Text('System')),
+                  DropdownMenuItem(value: VxThemeMode.light, child: Text('Light')),
+                  DropdownMenuItem(value: VxThemeMode.dark, child: Text('Dark')),
+                ],
+                onChanged: (value) {
+                  if (value != null) settings.setThemeMode(value);
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Material You colors'),
+                subtitle: const Text('Use the wallpaper palette on Android 12+'),
+                value: settings.dynamicColor.value,
+                onChanged: (value) => settings.setDynamicColor(value),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Biometric unlock'),
+                subtitle: const Text('Optional; the app works without it'),
+                value: settings.biometrics.value,
+                onChanged: (value) => _toggleBiometrics(context, value),
+              ),
+              if (settings.lastUpdated.value != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: VxSpacing.sm),
+                  child: Text(
+                    'Analytics last updated: ${settings.lastUpdated.value}',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
               const Divider(height: VxSpacing.lg),
               SectionHeading(
                   title: 'How it works',

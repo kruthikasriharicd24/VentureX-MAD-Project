@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:venturex/core/analytics_cache.dart';
 import 'package:venturex/core/routes.dart';
+import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/core/theme.dart';
 import 'package:venturex/logic/sentiment.dart';
 import 'package:venturex/state/app_state.dart';
@@ -22,6 +24,8 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final settings = context.watch<SettingsStore>();
+    final analytics = context.read<AnalyticsCoordinator>();
     final data = app.dashboard();
     final name = app.user?.displayName.split(' ').first ?? 'Founder';
     final topCategory = data.trends.isEmpty
@@ -30,7 +34,10 @@ class DashboardScreen extends StatelessWidget {
             a.averageSentiment > b.averageSentiment ? a : b);
 
     return RefreshIndicator(
-      onRefresh: () async => app.repository.refresh(),
+      onRefresh: () async {
+        await analytics.refreshNow(app.repository.database);
+        await app.repository.refresh();
+      },
       child: ListView(
         padding: const EdgeInsets.all(VxSpacing.md),
         children: [
@@ -73,6 +80,16 @@ class DashboardScreen extends StatelessWidget {
                         color: Colors.white.withValues(alpha: 0.85),
                       ),
                 ),
+                if (settings.lastUpdated.value != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: VxSpacing.xs),
+                    child: Text(
+                      'Analytics last updated: ${settings.lastUpdated.value}',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.75),
+                          ),
+                    ),
+                  ),
                 const SizedBox(height: VxSpacing.lg),
                 Row(
                   children: [

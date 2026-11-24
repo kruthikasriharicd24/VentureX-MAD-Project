@@ -84,21 +84,28 @@ class VxSpacing {
   static const double xxl = 48;
 }
 
-ThemeData buildVxTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: VxColors.primary,
-    brightness: Brightness.light,
-    primary: VxColors.primary,
-    secondary: VxColors.secondary,
-    tertiary: VxColors.tertiary,
-    surface: VxColors.canvas,
-    error: VxColors.negative,
-  );
+ThemeData buildVxTheme({
+  Brightness brightness = Brightness.light,
+  ColorScheme? colorScheme,
+}) {
+  final scheme = colorScheme ??
+      ColorScheme.fromSeed(
+        seedColor: VxColors.primary,
+        brightness: brightness,
+        primary: VxColors.primary,
+        secondary: VxColors.secondary,
+        tertiary: VxColors.tertiary,
+        surface: brightness == Brightness.dark
+            ? const Color(0xFF0B1020)
+            : VxColors.canvas,
+        error: VxColors.negative,
+      );
+  final isDark = scheme.brightness == Brightness.dark;
 
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: VxColors.canvas,
+    scaffoldBackgroundColor: scheme.surface,
     fontFamily: 'Roboto',
     textTheme: const TextTheme(
       displayLarge: TextStyle(
@@ -128,20 +135,22 @@ ThemeData buildVxTheme() {
     ),
     navigationBarTheme: NavigationBarThemeData(
       elevation: 0,
-      backgroundColor: Colors.white,
-      indicatorColor: VxColors.brandSoft,
+      backgroundColor: isDark ? scheme.surfaceContainer : Colors.white,
+      indicatorColor: isDark
+          ? scheme.primaryContainer
+          : VxColors.brandSoft,
       iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
         return IconThemeData(
           color: states.contains(WidgetState.selected)
-              ? VxColors.primary
-              : VxColors.muted,
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
         );
       }),
       labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
         return TextStyle(
           color: states.contains(WidgetState.selected)
-              ? VxColors.primary
-              : VxColors.muted,
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
           fontSize: 11,
           fontWeight: states.contains(WidgetState.selected)
               ? FontWeight.w700

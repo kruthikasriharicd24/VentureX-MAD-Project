@@ -1,0 +1,86 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:workmanager/workmanager.dart';
+
+import 'package:venturex/core/settings_store.dart';
+import 'package:venturex/data/database.dart';
+import 'package:venturex/data/seed.dart';
+
+/// Offline analytics cache warmed by WorkManager.
+///
+/// The task never uses the network: it re-aggregates the local SQLite tables,
+/// writes a JSON snapshot and records a human-readable "last updated" time.
+class AnalyticsCoordinator {
+  AnalyticsCoordinator(this._settings);
+
+  final SettingsStore _settings;
+
+  static const taskName = 'refreshVentureXAnalyticsCache';
+  static const cacheKey = 'dashboard_snapshot_v2';
+
+  Future<void> initialize() async {
+    await Workmanager().initialize(
+      analyticsCallbackDispatcher,
+      isInDebugMode: kDebugMode,
+    );
+    await Workmanager().registerPeriodicTask(
+      'venturex-analytics-cache',
+      taskName,
+      frequency: const Duration(hours: 6),
+      initialDelay: const Duration(minutes: 2),
+    );
+  }
+
+  /// Foreground refresh used by pull-to-refresh and the dashboard header.
+  Future<void> refreshNow(AppDatabase database) async {
+    final snapshot = await buildSnapshot(database);
+    await database.writeCache(cacheKey, snapshot);
+    await _settings.markAnalyticsUpdated(DateTime.now());
+  }
+
+  static Future<Map<String, Object?>> buildSnapshot(AppDatabase database) async {
+    final companies = await database.allCompanies();
+    final reviews = await database.allReviews();
+    final trends = <String, double>{};
+    for (final category in SeedData.categories) {
+      final ids = companies
+          .where((c) => c.category.toLowerCase() == category.toLowerCase())
+          .map((c) => c.id)
+          .toSet();
+      final categoryReviews =
+          reviews.where((r) => ids.contains(r.companyId)).toList();
+      if (categoryReviews.isEmpty) continue;
+      trends[category] = categoryReviews.fold<double>(
+            0, (sum, review) => sum + review.sentimentScore) /
+          categoryReviews.length;
+    }
+    return {
+      'companies': companies.length,
+      'reviews': reviews.length,
+      'trends': trends,
+      'generated_at': DateTime.now().millisecondsSinceEpoch,
+    };
+  }
+}
+
+@pragma('vm:entry-point')
+void analyticsCallbackDispatcher() {
+  Workmanager().executeTask((task, inputData) async {
+    if (task != AnalyticsCoordinator.taskName) return true;
+    try {
+      final db = AppDatabase.instance;
+      await db.open();
+      final snapshot = await AnalyticsCoordinator.buildSnapshot(db);
+      await db.writeCache(AnalyticsCoordinator.cacheKey, snapshot);
+      await db.close();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(
+        SettingsStore.lastUpdatedKey,
+        DateTime.now().millisecondsSinceEpoch,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  });
+}

@@ -109,6 +109,7 @@ class ReviewEntity {
   final double sentimentScore;
   final int createdAt;
   final int updatedAt;
+  final int helpfulCount;
 
   const ReviewEntity({
     this.id = 0,
@@ -121,6 +122,7 @@ class ReviewEntity {
     required this.sentimentScore,
     required this.createdAt,
     required this.updatedAt,
+    this.helpfulCount = 0,
   });
 
   List<String> get aspectList => aspects
@@ -140,6 +142,7 @@ class ReviewEntity {
         sentimentScore: (map['sentiment_score'] as num?)?.toDouble() ?? 0.0,
         createdAt: (map['created_at'] as num?)?.toInt() ?? 0,
         updatedAt: (map['updated_at'] as num?)?.toInt() ?? 0,
+        helpfulCount: (map['helpful_count'] as num?)?.toInt() ?? 0,
       );
 
   Map<String, Object?> toMap() => {
@@ -153,6 +156,7 @@ class ReviewEntity {
         'sentiment_score': sentimentScore,
         'created_at': createdAt,
         'updated_at': updatedAt,
+        'helpful_count': helpfulCount,
       };
 }
 

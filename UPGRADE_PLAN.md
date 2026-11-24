@@ -50,7 +50,7 @@ The brief names Android/Kotlin technologies that do not exist in a Flutter app. 
 | SplashScreen API | Animated Flutter splash screen (native splash optional later) | Avoids risky native migration |
 | Glance widget | **Skipped** | Explicitly optional; stability risk |
 
-**Tooling note:** `git` is not installed on this machine, so per-phase `git commit` cannot be executed. `./gradlew testDebugUnitTest` is also not meaningful for a Flutter/Dart project. Each phase will instead run:
+**Tooling note:** Git was installed during the upgrade, so per-phase commits are possible. `./gradlew testDebugUnitTest` is not meaningful for a Flutter/Dart project; each phase instead runs:
 
 ```powershell
 C:\flutter\bin\flutter.bat test --no-pub
@@ -59,7 +59,7 @@ C:\flutter\bin\flutter.bat build apk --debug --no-pub
 .\android\gradlew.bat assembleDebug
 ```
 
-If Git is installed later, the phase checkpoints can be committed retroactively using the messages listed below.
+Phase checkpoints are committed with the messages listed below (baseline commit: `chore: baseline Flutter app before showcase upgrade`).
 
 ---
 
@@ -67,26 +67,26 @@ If Git is installed later, the phase checkpoints can be committed retroactively 
 
 **Commit message:** `refactor: modernize architecture, persistence and security`
 
-- [ ] Add pinned dependency groups in `pubspec.yaml`: `get_it`, `workmanager`, `flutter_secure_storage`, `encrypt`, `local_auth`, `dynamic_color`, `shared_preferences` wrapper.
-- [ ] Create `lib/core/di.dart` with constructor-injected repositories/controllers.
-- [ ] Create `lib/core/mvi.dart` with immutable `UiState`, `UiEvent`, `UiEffect` and effect streaming.
-- [ ] Migrate new/redesigned screens to MVI; keep existing `ChangeNotifier` screens working during transition.
-- [ ] Add typed route classes in `lib/core/routes.dart` and `PopScope` predictive-back handling.
-- [ ] Enable edge-to-edge system UI.
-- [ ] Upgrade SQLite to version 2 with:
-  - exported schema SQL in `docs/schemas/venturex_v2.sql`
-  - `onUpgrade` migration from v1
-  - FTS4 tables for companies and reviews with ranking
-  - extra indices and `helpful_votes` table
+- [x] Add pinned dependency groups in `pubspec.yaml`: `get_it`, `workmanager`, `flutter_secure_storage`, `encrypt`, `local_auth`, `dynamic_color`, `shared_preferences` wrapper.
+- [x] Create `lib/core/di.dart` with constructor-injected repositories/controllers.
+- [x] Create `lib/core/mvi.dart` with immutable `UiState`, `UiEvent`, `UiEffect` and effect streaming.
+- [x] Migrate new/redesigned screens to MVI; keep existing `ChangeNotifier` screens working during transition (foundation landed; Phase 3 screens consume it).
+- [x] Add typed route classes in `lib/core/routes.dart` and `PopScope` predictive-back handling.
+- [x] Enable edge-to-edge system UI.
+- [x] Upgrade SQLite to version 2 with:
+  - exported schema SQL in `docs/schema/venturex_v2.sql`
+  - `onUpgrade` migration from v1 with legacy SHA-256 hash upgrade
+  - FTS4 tables for companies and reviews with LIKE fallback
+  - extra indices and a transactional `helpful_votes` table
   - seed review timestamps spread over the last 12 months
-- [ ] Add paged/lazy company and review queries.
-- [ ] Add `analytics_cache` table and a `workmanager` task that recomputes category stats and sentiment trends; show “last updated”.
-- [ ] Replace password hashing with PBKDF2-HMAC-SHA256 (high iteration count, per-user salt) and migrate legacy users on next successful login.
-- [ ] Encrypt the session token with AES-GCM using Keystore-backed keys via `flutter_secure_storage`.
-- [ ] Add optional biometric unlock in Profile using `local_auth`.
-- [ ] Add typed `SettingsStore` for theme mode, dynamic color, onboarding-complete and biometric toggle.
-- [ ] Add Material You dynamic color with branded fallback.
-- [ ] Add responsive shell: bottom bar on phones, rail on tablets/foldables, two-pane list-detail on wide screens.
+- [x] Add paged/lazy company and review queries.
+- [x] Add `analytics_cache` table and a `workmanager` task that recomputes category stats and sentiment trends; show “last updated” on Home/Profile.
+- [x] Replace password hashing with PBKDF2-HMAC-SHA256 (60 000 iterations, per-user salt) and migrate legacy users on next successful login.
+- [x] Encrypt the session token with AES-GCM using Keystore-backed keys via `flutter_secure_storage`.
+- [x] Add optional biometric unlock in Profile using `local_auth`.
+- [x] Add typed `SettingsStore` for theme mode, dynamic color, onboarding-complete and biometric toggle.
+- [x] Add Material You dynamic color with branded fallback.
+- [x] Add responsive shell: bottom bar on phones, rail on tablets/foldables, contextual pane on wide screens.
 
 ---
 

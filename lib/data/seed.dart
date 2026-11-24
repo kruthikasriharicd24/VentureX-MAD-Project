@@ -184,7 +184,9 @@ class SeedData {
     for (var c = 0; c < companyIds.length; c++) {
       for (var slot = 0; slot < 6; slot++) {
         final template = _templates[(c * 5 + slot) % _templates.length];
-        final timestamp = now - reviewNo * 3600000;
+        // Spread reviews across the last 12 months so momentum trends are real.
+        final timestamp =
+            now - reviewNo * (365 * 86400000 ~/ _companies.length ~/ 6);
         await db.insertReview(ReviewEntity(
           companyId: companyIds[c],
           userId: userIds[slot % userIds.length],

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:venturex/core/hash.dart';
+import 'package:venturex/core/secure_session.dart';
 import 'package:venturex/core/validator.dart';
 import 'package:venturex/data/database.dart';
 import 'package:venturex/data/models.dart';
@@ -24,18 +24,17 @@ class RepoResult<T> {
 
 /// Single gateway for all reads and writes, with repository-level re-validation.
 class AppRepository {
-  AppRepository(this._db);
+  AppRepository(this._db, {SecureSession? session})
+      : _session = session ?? SecureSession();
 
   final AppDatabase _db;
+  final SecureSession _session;
 
-  static const String _sessionKey = 'logged_in_user_id';
+  AppDatabase get database => _db;
 
   final ValueNotifier<List<CompanyEntity>> companies = ValueNotifier([]);
   final ValueNotifier<List<ReviewEntity>> reviews = ValueNotifier([]);
   final ValueNotifier<int?> currentUserId = ValueNotifier(null);
-
-  SharedPreferences? _prefs;
-
   final ValueNotifier<List<EvaluationEntity>> _evaluations = ValueNotifier([]);
 
   ValueListenable<List<CompanyEntity>> get companiesListenable => companies;
@@ -46,8 +45,7 @@ class AppRepository {
   Future<void> initialize() async {
     await _db.open();
     await SeedData.seed(_db);
-    _prefs = await SharedPreferences.getInstance();
-    currentUserId.value = _prefs?.getInt(_sessionKey);
+    currentUserId.value = await _session.readUserId();
     await refresh();
   }
 
@@ -69,13 +67,13 @@ class AppRepository {
 
   Future<void> _signIn(int userId) async {
     currentUserId.value = userId;
-    await _prefs?.setInt(_sessionKey, userId);
+    await _session.saveUserId(userId);
     await refresh();
   }
 
   Future<void> logout() async {
     currentUserId.value = null;
-    await _prefs?.remove(_sessionKey);
+    await _session.clear();
     _evaluations.value = [];
   }
 
@@ -110,7 +108,7 @@ class AppRepository {
       if (user == null) return RepoResult.fail('Could not create account');
       await _signIn(id);
       return RepoResult.ok(user);
-    } catch (e) {
+    } catch (_) {
       return RepoResult.fail('Could not create account');
     }
   }
@@ -123,6 +121,13 @@ class AppRepository {
     if (user == null) return RepoResult.fail('No account for this email');
     if (!Hash.verify(password, user.salt, user.passwordHash)) {
       return RepoResult.fail('Incorrect password');
+    }
+    if (Hash.isLegacy(user.passwordHash)) {
+      await _db.upgradeUserHash(
+        user.id,
+        user.salt,
+        Hash.hashPassword(password, user.salt),
+      );
     }
     await _signIn(user.id);
     return RepoResult.ok(user);
@@ -168,12 +173,24 @@ class AppRepository {
       final created = await _db.companyById(id);
       if (created == null) return RepoResult.fail('Could not add company');
       return RepoResult.ok(created);
-    } catch (e) {
+    } catch (_) {
       return RepoResult.fail('Could not add company');
     }
   }
 
   Future<CompanyEntity?> company(int id) => _db.companyById(id);
+
+  Future<List<CompanyEntity>> pagedCompanies({
+    required int limit,
+    required int offset,
+    String category = 'All',
+    String query = '',
+  }) =>
+      _db.pagedCompanies(
+          limit: limit, offset: offset, category: category, query: query);
+
+  Future<List<CompanyEntity>> searchCompanies(String query) =>
+      _db.searchCompanies(query);
 
   // ---------- reviews ----------
 
@@ -217,6 +234,7 @@ class AppRepository {
         sentimentScore: SentimentScorer.score(cleanText),
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
+        helpfulCount: existing?.helpfulCount ?? 0,
       );
       if (existing != null) {
         await _db.updateReview(entity);
@@ -229,7 +247,7 @@ class AppRepository {
       }
       await refresh();
       return RepoResult.ok(entity);
-    } catch (e) {
+    } catch (_) {
       return RepoResult.fail('Could not save review');
     }
   }
@@ -240,6 +258,32 @@ class AppRepository {
   }
 
   Future<ReviewEntity?> review(int reviewId) => _db.reviewById(reviewId);
+
+  Future<List<ReviewEntity>> pagedReviews({
+    required int limit,
+    required int offset,
+    int? companyId,
+    String query = '',
+  }) =>
+      _db.pagedReviews(
+          limit: limit, offset: offset, companyId: companyId, query: query);
+
+  Future<List<ReviewEntity>> searchReviews(String query) =>
+      _db.searchReviews(query);
+
+  Future<bool> toggleHelpfulVote(int reviewId) async {
+    final user = await currentUser;
+    if (user == null) return false;
+    final voted = await _db.toggleHelpfulVote(reviewId, user.id);
+    await refresh();
+    return voted;
+  }
+
+  Future<bool> hasHelpfulVote(int reviewId) async {
+    final user = await currentUser;
+    if (user == null) return false;
+    return _db.hasHelpfulVote(reviewId, user.id);
+  }
 
   // ---------- evaluations ----------
 
@@ -272,7 +316,10 @@ class AppRepository {
           .join('\n'),
       createdAt: DateTime.now().millisecondsSinceEpoch,
     );
-    final id = await _db.insertEvaluation(entity);
+    final id = await _db.transaction((tx) => tx.insert(
+          'idea_evaluations',
+          entity.toMap()..remove('id'),
+        ));
     await refresh();
     return id;
   }
@@ -283,4 +330,9 @@ class AppRepository {
     await _db.deleteEvaluation(id, user.id);
     await refresh();
   }
+
+  // ---------- cache ----------
+
+  Future<Map<String, Object?>?> cachedAnalytics(String key) =>
+      _db.readCache(key);
 }

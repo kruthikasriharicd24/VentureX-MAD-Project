@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/data/repository.dart';
 import 'package:venturex/data/seed.dart';
@@ -12,21 +12,19 @@ import 'package:venturex/logic/viability.dart';
 /// Application-wide controller. Owns the repository, session and all derived
 /// read models used by the screens.
 class AppState extends ChangeNotifier {
-  AppState(this.repository);
+  AppState(this.repository, {SettingsStore? settings}) : _settings = settings;
 
   final AppRepository repository;
+  final SettingsStore? _settings;
 
   bool initialized = false;
   UserEntity? user;
   bool demoMode = false;
 
-  static const String _demoKey = 'demo_mode';
-
   Future<void> initialize() async {
     await repository.initialize();
     user = await repository.currentUser;
-    final prefs = await SharedPreferences.getInstance();
-    demoMode = prefs.getBool(_demoKey) ?? false;
+    demoMode = _settings?.demoMode.value ?? false;
     initialized = true;
     notifyListeners();
   }
@@ -35,8 +33,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> setDemoMode(bool value) async {
     demoMode = value;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_demoKey, value);
+    await _settings?.setDemoMode(value);
     notifyListeners();
   }
 

@@ -1,12 +1,21 @@
+import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'package:venturex/data/models.dart';
 
-/// Thin DAO layer over the single local SQLite file `venturex.db`.
+/// DAO layer over the single local SQLite file `venturex.db`.
+///
+/// Schema v2 adds FTS4 indices, helpful votes, an analytics cache and the
+/// transactional primitives used by the repository. The schema is exported to
+/// `docs/schema/venturex_v2.sql` for review.
 class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
+
+  static const int schemaVersion = 2;
+  static const String schemaName = 'venturex_v2.sql';
 
   Database? _db;
   String? _customPath;
@@ -20,12 +29,15 @@ class AppDatabase {
   /// A custom path is useful for tests; the app uses the platform default.
   Future<void> open({String? path}) async {
     if (_db != null && _customPath == path) return;
+    await _db?.close();
     _customPath = path;
     final resolved = path ?? p.join(await getDatabasesPath(), 'venturex.db');
     _db = await openDatabase(
       resolved,
-      version: 1,
+      version: schemaVersion,
+      onConfigure: _onConfigure,
       onCreate: _create,
+      onUpgrade: _upgrade,
     );
   }
 
@@ -33,6 +45,10 @@ class AppDatabase {
     await _db?.close();
     _db = null;
     _customPath = null;
+  }
+
+  Future<void> _onConfigure(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
   }
 
   Future<void> _create(Database db, int version) async {
@@ -62,6 +78,7 @@ class AppDatabase {
     ''');
     batch.execute('CREATE UNIQUE INDEX idx_companies_normalized ON companies(normalized_name)');
     batch.execute('CREATE INDEX idx_companies_category ON companies(category)');
+    batch.execute('CREATE INDEX idx_companies_created_at ON companies(created_at)');
     batch.execute('''
       CREATE TABLE reviews (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -74,12 +91,14 @@ class AppDatabase {
         sentiment_score REAL,
         created_at INTEGER,
         updated_at INTEGER,
+        helpful_count INTEGER NOT NULL DEFAULT 0,
         FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     ''');
     batch.execute('CREATE INDEX idx_reviews_company ON reviews(company_id)');
     batch.execute('CREATE INDEX idx_reviews_user ON reviews(user_id)');
+    batch.execute('CREATE INDEX idx_reviews_created_at ON reviews(created_at)');
     batch.execute('CREATE UNIQUE INDEX idx_reviews_company_user ON reviews(company_id, user_id)');
     batch.execute('''
       CREATE TABLE idea_evaluations (
@@ -106,8 +125,119 @@ class AppDatabase {
       )
     ''');
     batch.execute('CREATE INDEX idx_evaluations_user ON idea_evaluations(user_id)');
+    batch.execute('CREATE INDEX idx_evaluations_created_at ON idea_evaluations(created_at)');
     await batch.commit(noResult: true);
+    await _createV2Objects(db);
   }
+
+  Future<void> _upgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute(
+          'ALTER TABLE reviews ADD COLUMN helpful_count INTEGER NOT NULL DEFAULT 0');
+      await db.execute(
+          'CREATE INDEX IF NOT EXISTS idx_reviews_created_at ON reviews(created_at)');
+      await db.execute(
+          'CREATE INDEX IF NOT EXISTS idx_companies_created_at ON companies(created_at)');
+      await db.execute(
+          'CREATE INDEX IF NOT EXISTS idx_evaluations_created_at ON idea_evaluations(created_at)');
+      await _createV2Objects(db);
+      await _backfillFts(db);
+    }
+  }
+
+  /// FTS is optional on unusual SQLite builds; every query has a LIKE fallback.
+  Future<void> _createV2Objects(Database db) async {
+    try {
+      await db.execute('''
+        CREATE VIRTUAL TABLE IF NOT EXISTS reviews_fts
+        USING fts4(review_id, title, text)
+      ''');
+      await db.execute('''
+        CREATE VIRTUAL TABLE IF NOT EXISTS companies_fts
+        USING fts4(company_id, name, description, category)
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS reviews_fts_insert AFTER INSERT ON reviews
+        BEGIN
+          INSERT INTO reviews_fts(rowid, review_id, title, text)
+          VALUES (new.id, new.id, new.title, new.text);
+        END
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS reviews_fts_update AFTER UPDATE ON reviews
+        BEGIN
+          DELETE FROM reviews_fts WHERE rowid = old.id;
+          INSERT INTO reviews_fts(rowid, review_id, title, text)
+          VALUES (new.id, new.id, new.title, new.text);
+        END
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS reviews_fts_delete AFTER DELETE ON reviews
+        BEGIN
+          DELETE FROM reviews_fts WHERE rowid = old.id;
+        END
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS companies_fts_insert AFTER INSERT ON companies
+        BEGIN
+          INSERT INTO companies_fts(rowid, company_id, name, description, category)
+          VALUES (new.id, new.id, new.name, new.description, new.category);
+        END
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS companies_fts_update AFTER UPDATE ON companies
+        BEGIN
+          DELETE FROM companies_fts WHERE rowid = old.id;
+          INSERT INTO companies_fts(rowid, company_id, name, description, category)
+          VALUES (new.id, new.id, new.name, new.description, new.category);
+        END
+      ''');
+    } catch (_) {
+      // FTS4 is unavailable: paged queries gracefully fall back to LIKE.
+    }
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS review_helpful_votes (
+        review_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (review_id, user_id),
+        FOREIGN KEY (review_id) REFERENCES reviews(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_helpful_votes_user ON review_helpful_votes(user_id)
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS analytics_cache (
+        cache_key TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _backfillFts(Database db) async {
+    try {
+      await db.execute('''
+        INSERT INTO reviews_fts(rowid, review_id, title, text)
+        SELECT r.id, r.id, r.title, r.text FROM reviews r
+        LEFT JOIN reviews_fts f ON f.rowid = r.id
+        WHERE f.rowid IS NULL
+      ''');
+      await db.execute('''
+        INSERT INTO companies_fts(rowid, company_id, name, description, category)
+        SELECT c.id, c.id, c.name, c.description, c.category FROM companies c
+        LEFT JOIN companies_fts f ON f.rowid = c.id
+        WHERE f.rowid IS NULL
+      ''');
+    } catch (_) {
+      // See _createV2Objects.
+    }
+  }
+
+  Future<T> transaction<T>(Future<T> Function(DatabaseExecutor tx) action) =>
+      db.transaction(action);
 
   // ---------- users ----------
 
@@ -130,10 +260,72 @@ class AppDatabase {
     return (rows.first['count'] as num?)?.toInt() ?? 0;
   }
 
+  Future<void> upgradeUserHash(int id, String salt, String hash) => db.update(
+        'users',
+        {'salt': salt, 'password_hash': hash},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+
   // ---------- companies ----------
 
   Future<List<CompanyEntity>> allCompanies() async {
     final rows = await db.query('companies', orderBy: 'name ASC');
+    return rows.map(CompanyEntity.fromMap).toList();
+  }
+
+  /// Windowed query used by the paged directory list.
+  Future<List<CompanyEntity>> pagedCompanies({
+    required int limit,
+    required int offset,
+    String category = 'All',
+    String query = '',
+  }) async {
+    final needle = query.trim().toLowerCase();
+    final where = <String>[];
+    final args = <Object?>[];
+    if (category != 'All') {
+      where.add('category = ?');
+      args.add(category);
+    }
+    if (needle.isNotEmpty) {
+      where.add('(lower(name) LIKE ? OR lower(description) LIKE ? OR lower(category) LIKE ?)');
+      args.addAll(['%$needle%', '%$needle%', '%$needle%']);
+    }
+    final rows = await db.query(
+      'companies',
+      where: where.isEmpty ? null : where.join(' AND '),
+      whereArgs: where.isEmpty ? null : args,
+      orderBy: 'name ASC',
+      limit: limit,
+      offset: offset,
+    );
+    return rows.map(CompanyEntity.fromMap).toList();
+  }
+
+  /// FTS4 ranked search with a LIKE fallback for SQLite builds without FTS.
+  Future<List<CompanyEntity>> searchCompanies(String query, {int limit = 50}) async {
+    final match = _ftsExpression(query);
+    if (match == null) return const [];
+    try {
+      final rows = await db.rawQuery('''
+        SELECT c.* FROM companies_fts f
+        JOIN companies c ON c.id = f.rowid
+        WHERE companies_fts MATCH ?
+        ORDER BY c.name ASC LIMIT ?
+      ''', [match, limit]);
+      if (rows.isNotEmpty) return rows.map(CompanyEntity.fromMap).toList();
+    } catch (_) {
+      // Fall through to LIKE.
+    }
+    final needle = query.trim().toLowerCase();
+    final rows = await db.query(
+      'companies',
+      where: 'lower(name) LIKE ? OR lower(description) LIKE ? OR lower(category) LIKE ?',
+      whereArgs: ['%$needle%', '%$needle%', '%$needle%'],
+      orderBy: 'name ASC',
+      limit: limit,
+    );
     return rows.map(CompanyEntity.fromMap).toList();
   }
 
@@ -160,6 +352,60 @@ class AppDatabase {
 
   Future<List<ReviewEntity>> allReviews() async {
     final rows = await db.query('reviews', orderBy: 'created_at DESC');
+    return rows.map(ReviewEntity.fromMap).toList();
+  }
+
+  Future<List<ReviewEntity>> pagedReviews({
+    required int limit,
+    required int offset,
+    int? companyId,
+    String query = '',
+  }) async {
+    final where = <String>[];
+    final args = <Object?>[];
+    if (companyId != null) {
+      where.add('company_id = ?');
+      args.add(companyId);
+    }
+    final needle = query.trim().toLowerCase();
+    if (needle.isNotEmpty) {
+      where.add('(lower(title) LIKE ? OR lower(text) LIKE ?)');
+      args.addAll(['%$needle%', '%$needle%']);
+    }
+    final rows = await db.query(
+      'reviews',
+      where: where.isEmpty ? null : where.join(' AND '),
+      whereArgs: where.isEmpty ? null : args,
+      orderBy: 'created_at DESC',
+      limit: limit,
+      offset: offset,
+    );
+    return rows.map(ReviewEntity.fromMap).toList();
+  }
+
+  /// FTS-backed review search, used by the directory and company detail.
+  Future<List<ReviewEntity>> searchReviews(String query, {int limit = 50}) async {
+    final match = _ftsExpression(query);
+    if (match == null) return const [];
+    try {
+      final rows = await db.rawQuery('''
+        SELECT r.* FROM reviews_fts f
+        JOIN reviews r ON r.id = f.rowid
+        WHERE reviews_fts MATCH ?
+        ORDER BY r.created_at DESC LIMIT ?
+      ''', [match, limit]);
+      if (rows.isNotEmpty) return rows.map(ReviewEntity.fromMap).toList();
+    } catch (_) {
+      // Fall through to LIKE.
+    }
+    final needle = query.trim().toLowerCase();
+    final rows = await db.query(
+      'reviews',
+      where: 'lower(title) LIKE ? OR lower(text) LIKE ?',
+      whereArgs: ['%$needle%', '%$needle%'],
+      orderBy: 'created_at DESC',
+      limit: limit,
+    );
     return rows.map(ReviewEntity.fromMap).toList();
   }
 
@@ -191,6 +437,47 @@ class AppDatabase {
   Future<int> deleteReview(int id, int userId) =>
       db.delete('reviews', where: 'id = ? AND user_id = ?', whereArgs: [id, userId]);
 
+  /// Atomic helpful-vote toggle; the denormalised counter stays in sync.
+  Future<bool> toggleHelpfulVote(int reviewId, int userId) async {
+    return transaction((tx) async {
+      final existing = await tx.query(
+        'review_helpful_votes',
+        where: 'review_id = ? AND user_id = ?',
+        whereArgs: [reviewId, userId],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) {
+        await tx.delete(
+          'review_helpful_votes',
+          where: 'review_id = ? AND user_id = ?',
+          whereArgs: [reviewId, userId],
+        );
+        await tx.rawUpdate('''
+          UPDATE reviews SET helpful_count = MAX(0, helpful_count - 1) WHERE id = ?
+        ''', [reviewId]);
+        return false;
+      }
+      await tx.insert('review_helpful_votes', {
+        'review_id': reviewId,
+        'user_id': userId,
+        'created_at': DateTime.now().millisecondsSinceEpoch,
+      });
+      await tx.rawUpdate(
+          'UPDATE reviews SET helpful_count = helpful_count + 1 WHERE id = ?', [reviewId]);
+      return true;
+    });
+  }
+
+  Future<bool> hasHelpfulVote(int reviewId, int userId) async {
+    final rows = await db.query(
+      'review_helpful_votes',
+      where: 'review_id = ? AND user_id = ?',
+      whereArgs: [reviewId, userId],
+      limit: 1,
+    );
+    return rows.isNotEmpty;
+  }
+
   // ---------- evaluations ----------
 
   Future<List<EvaluationEntity>> evaluationsForUser(int userId) async {
@@ -210,4 +497,34 @@ class AppDatabase {
 
   Future<int> deleteEvaluation(int id, int userId) => db.delete('idea_evaluations',
       where: 'id = ? AND user_id = ?', whereArgs: [id, userId]);
+
+  // ---------- analytics cache ----------
+
+  Future<void> writeCache(String key, Object payload) => db.insert(
+        'analytics_cache',
+        {
+          'cache_key': key,
+          'payload': jsonEncode(payload),
+          'updated_at': DateTime.now().millisecondsSinceEpoch,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+
+  Future<Map<String, Object?>?> readCache(String key) async {
+    final rows = await db.query('analytics_cache',
+        where: 'cache_key = ?', whereArgs: [key], limit: 1);
+    if (rows.isEmpty) return null;
+    final decoded = jsonDecode(rows.first['payload'] as String);
+    return decoded is Map ? Map<String, Object?>.from(decoded) : null;
+  }
+
+  String? _ftsExpression(String query) {
+    final tokens = query
+        .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
+        .where((token) => token.length >= 2)
+        .map((token) => '"${token.replaceAll('"', '""')}"*')
+        .toList();
+    if (tokens.isEmpty) return null;
+    return tokens.join(' OR ');
+  }
 }
