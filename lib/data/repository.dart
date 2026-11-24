@@ -1,0 +1,286 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:venturex/core/hash.dart';
+import 'package:venturex/core/validator.dart';
+import 'package:venturex/data/database.dart';
+import 'package:venturex/data/models.dart';
+import 'package:venturex/data/seed.dart';
+import 'package:venturex/logic/sentiment.dart';
+import 'package:venturex/logic/types.dart';
+
+/// Small Result type matching Kotlin's `Result<T>` without extra dependencies.
+class RepoResult<T> {
+  final T? value;
+  final String? error;
+
+  const RepoResult._({this.value, this.error});
+
+  factory RepoResult.ok(T value) => RepoResult._(value: value);
+  factory RepoResult.fail(String error) => RepoResult._(error: error);
+
+  bool get isOk => error == null;
+}
+
+/// Single gateway for all reads and writes, with repository-level re-validation.
+class AppRepository {
+  AppRepository(this._db);
+
+  final AppDatabase _db;
+
+  static const String _sessionKey = 'logged_in_user_id';
+
+  final ValueNotifier<List<CompanyEntity>> companies = ValueNotifier([]);
+  final ValueNotifier<List<ReviewEntity>> reviews = ValueNotifier([]);
+  final ValueNotifier<int?> currentUserId = ValueNotifier(null);
+
+  SharedPreferences? _prefs;
+
+  final ValueNotifier<List<EvaluationEntity>> _evaluations = ValueNotifier([]);
+
+  ValueListenable<List<CompanyEntity>> get companiesListenable => companies;
+  ValueListenable<List<ReviewEntity>> get reviewsListenable => reviews;
+  ValueListenable<List<EvaluationEntity>> get evaluationsListenable => _evaluations;
+  ValueListenable<int?> get sessionListenable => currentUserId;
+
+  Future<void> initialize() async {
+    await _db.open();
+    await SeedData.seed(_db);
+    _prefs = await SharedPreferences.getInstance();
+    currentUserId.value = _prefs?.getInt(_sessionKey);
+    await refresh();
+  }
+
+  Future<void> refresh() async {
+    companies.value = await _db.allCompanies();
+    reviews.value = await _db.allReviews();
+    final owner = currentUserId.value;
+    if (owner == null) {
+      _evaluations.value = [];
+      return;
+    }
+    _evaluations.value = await _db.evaluationsForUser(owner);
+  }
+
+  Future<UserEntity?> get currentUser async {
+    final id = currentUserId.value;
+    return id == null ? null : _db.findUserById(id);
+  }
+
+  Future<void> _signIn(int userId) async {
+    currentUserId.value = userId;
+    await _prefs?.setInt(_sessionKey, userId);
+    await refresh();
+  }
+
+  Future<void> logout() async {
+    currentUserId.value = null;
+    await _prefs?.remove(_sessionKey);
+    _evaluations.value = [];
+  }
+
+  // ---------- auth ----------
+
+  Future<RepoResult<UserEntity>> register(
+    String name,
+    String email,
+    String password,
+  ) async {
+    final cleanName = Validator.sanitize(name);
+    final cleanEmail = Validator.sanitize(email).toLowerCase();
+    final nameError = Validator.displayName(cleanName);
+    if (nameError != null) return RepoResult.fail(nameError);
+    final emailError = Validator.email(cleanEmail);
+    if (emailError != null) return RepoResult.fail(emailError);
+    final passwordError = Validator.password(password);
+    if (passwordError != null) return RepoResult.fail(passwordError);
+    if (await _db.countUsersByEmail(cleanEmail) > 0) {
+      return RepoResult.fail('Email already registered');
+    }
+    try {
+      final salt = Hash.salt();
+      final id = await _db.insertUser(UserEntity(
+        email: cleanEmail,
+        displayName: cleanName,
+        salt: salt,
+        passwordHash: Hash.hashPassword(password, salt),
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+      ));
+      final user = await _db.findUserById(id);
+      if (user == null) return RepoResult.fail('Could not create account');
+      await _signIn(id);
+      return RepoResult.ok(user);
+    } catch (e) {
+      return RepoResult.fail('Could not create account');
+    }
+  }
+
+  Future<RepoResult<UserEntity>> login(String email, String password) async {
+    final cleanEmail = Validator.sanitize(email).toLowerCase();
+    final emailError = Validator.email(cleanEmail);
+    if (emailError != null) return RepoResult.fail(emailError);
+    final user = await _db.findUserByEmail(cleanEmail);
+    if (user == null) return RepoResult.fail('No account for this email');
+    if (!Hash.verify(password, user.salt, user.passwordHash)) {
+      return RepoResult.fail('Incorrect password');
+    }
+    await _signIn(user.id);
+    return RepoResult.ok(user);
+  }
+
+  // ---------- companies ----------
+
+  Future<RepoResult<CompanyEntity>> addCompany(
+    UserEntity user,
+    String name,
+    String category,
+    String description,
+    String website,
+  ) async {
+    final cleanName = Validator.sanitize(name);
+    final cleanDescription = Validator.sanitize(description);
+    final cleanWebsite = Validator.sanitize(website);
+    final nameError = Validator.companyName(cleanName);
+    if (nameError != null) return RepoResult.fail(nameError);
+    final descriptionError = Validator.description(cleanDescription);
+    if (descriptionError != null) return RepoResult.fail(descriptionError);
+    final websiteError = Validator.website(cleanWebsite);
+    if (websiteError != null) return RepoResult.fail(websiteError);
+    if (await _db.companyByNormalizedName(cleanName.toLowerCase()) != null) {
+      return RepoResult.fail('A company with this name already exists');
+    }
+    final normalizedWebsite = cleanWebsite.isEmpty
+        ? ''
+        : cleanWebsite.startsWith('http')
+            ? cleanWebsite
+            : 'https://$cleanWebsite';
+    try {
+      final id = await _db.insertCompany(CompanyEntity(
+        name: cleanName,
+        normalizedName: cleanName.toLowerCase(),
+        category: category,
+        description: cleanDescription,
+        website: normalizedWebsite,
+        createdBy: user.id,
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+      ));
+      await refresh();
+      final created = await _db.companyById(id);
+      if (created == null) return RepoResult.fail('Could not add company');
+      return RepoResult.ok(created);
+    } catch (e) {
+      return RepoResult.fail('Could not add company');
+    }
+  }
+
+  Future<CompanyEntity?> company(int id) => _db.companyById(id);
+
+  // ---------- reviews ----------
+
+  Future<RepoResult<ReviewEntity>> saveReview(
+    UserEntity user,
+    int reviewId,
+    int companyId,
+    int rating,
+    String title,
+    String text,
+    List<String> aspects,
+  ) async {
+    final ratingError = Validator.rating(rating);
+    if (ratingError != null) return RepoResult.fail(ratingError);
+    final cleanTitle = Validator.sanitize(title);
+    final cleanText = Validator.sanitize(text);
+    final titleError = Validator.reviewTitle(cleanTitle);
+    if (titleError != null) return RepoResult.fail(titleError);
+    final textError = Validator.reviewText(cleanText);
+    if (textError != null) return RepoResult.fail(textError);
+    if (await _db.companyById(companyId) == null) {
+      return RepoResult.fail('Company no longer exists');
+    }
+    if (await _db.countForUserAtCompany(companyId, user.id, exceptId: reviewId) > 0) {
+      return RepoResult.fail('You already reviewed this company');
+    }
+    final existing = reviewId != 0 ? await _db.reviewById(reviewId) : null;
+    if (existing != null && existing.userId != user.id) {
+      return RepoResult.fail('You can only edit your own reviews');
+    }
+    try {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final entity = ReviewEntity(
+        id: reviewId,
+        companyId: companyId,
+        userId: user.id,
+        rating: rating,
+        title: cleanTitle,
+        text: cleanText,
+        aspects: aspects.toSet().join(','),
+        sentimentScore: SentimentScorer.score(cleanText),
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      );
+      if (existing != null) {
+        await _db.updateReview(entity);
+      } else {
+        final id = await _db.insertReview(entity);
+        await refresh();
+        final saved = await _db.reviewById(id);
+        if (saved == null) return RepoResult.fail('Could not save review');
+        return RepoResult.ok(saved);
+      }
+      await refresh();
+      return RepoResult.ok(entity);
+    } catch (e) {
+      return RepoResult.fail('Could not save review');
+    }
+  }
+
+  Future<void> deleteReview(UserEntity user, int reviewId) async {
+    await _db.deleteReview(reviewId, user.id);
+    await refresh();
+  }
+
+  Future<ReviewEntity?> review(int reviewId) => _db.reviewById(reviewId);
+
+  // ---------- evaluations ----------
+
+  Future<int> saveEvaluation(
+    UserEntity user,
+    EvaluationInput input,
+    EvaluationResult result,
+  ) async {
+    final entity = EvaluationEntity(
+      userId: user.id,
+      ideaName: Validator.sanitize(input.ideaName),
+      category: input.category,
+      problemStatement: Validator.sanitize(input.problemStatement),
+      targetAudience: Validator.sanitize(input.targetAudience),
+      revenueModel: Validator.sanitize(input.revenueModel),
+      budget: input.budget,
+      teamSize: input.teamSize,
+      marketDemand: result.breakdown.marketDemand,
+      painPointGap: result.breakdown.painPointGap,
+      competitionSaturation: result.breakdown.competitionSaturation,
+      feasibility: result.breakdown.feasibility,
+      viabilityScore: result.breakdown.viability,
+      verdict: result.verdict,
+      recommendations: result.recommendations.join('\n'),
+      competitors: result.competitors
+          .map((c) => '${c.name}|${c.similarity}|${c.rating}|${c.category}')
+          .join('\n'),
+      painPoints: result.painPoints
+          .map((p) => '${p.aspect}|${p.mentions}|${p.share}')
+          .join('\n'),
+      createdAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    final id = await _db.insertEvaluation(entity);
+    await refresh();
+    return id;
+  }
+
+  Future<EvaluationEntity?> evaluation(int id) => _db.evaluationById(id);
+
+  Future<void> deleteEvaluation(UserEntity user, int id) async {
+    await _db.deleteEvaluation(id, user.id);
+    await refresh();
+  }
+}

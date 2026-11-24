@@ -1,0 +1,150 @@
+# VentureX — Upgrade Plan
+
+## 0. Audit of the current app
+
+**Current reality:** this folder contains a **Flutter / Dart** application, not a Kotlin/Compose application.
+
+| Area | Current state | Gap for a final-year showcase |
+|---|---|---|
+| State | `provider` + `ChangeNotifier` | No explicit immutable `UiState` / `UiEvent` / one-off effects |
+| Navigation | `go_router` string paths | Not using typed route objects; no predictive-back handling or edge-to-edge |
+| Persistence | Single `sqflite` DB, version 1 | No schema export, migrations, FTS, transactions, helpful votes, trend cache |
+| Search | In-memory filtering | No FTS ranking |
+| Paging | All rows loaded at once | No paged/lazy lists |
+| Background work | None | No cached analytics / “last updated” |
+| Security | SHA-256 + static-ish salt | No PBKDF2, Keystore session, biometric option |
+| Settings | Raw `SharedPreferences` calls | No typed store for theme / dynamic color / onboarding |
+| Theming | Single light `ThemeData` | No polished dark theme, dynamic color toggle, real design system |
+| Charts | Basic custom canvas | No radar, heatmap, sparklines, animated gauge |
+| Analytics | Lexicon sentiment, TF-IDF, weighted score | No VADER-style emphasis, BM25, clustering, Monte Carlo, sensitivity, what-if |
+| Tests | 42 unit tests | No UI tests; <50 tests target |
+| Export | Plain-text share | No PDF report |
+
+The existing app **builds**, **passes 42 tests**, and its on-device demo result is verified as `StudyLoop → 61/100 → TWEAK`. All of that must keep working.
+
+---
+
+## 1. Non-negotiable constraints
+
+- Package/application id stays `com.venturex.app`; label stays `VentureX`; minSdk stays 24.
+- **100% offline**: no `INTERNET` permission, no network packages, no API keys, no `.env`, no cloud/AI/LLM calls.
+- Existing features, validation messages, navigation routes, tests and docs must not be removed or broken.
+- All “intelligence” remains classical, deterministic and explainable on-device.
+
+---
+
+## 2. Important deviations from the supplied Kotlin-centric brief
+
+The brief names Android/Kotlin technologies that do not exist in a Flutter app. Porting back to Kotlin would break the existing Flutter tests, docs and the user’s earlier explicit Flutter requirement. Therefore the equivalent Flutter technologies will be used:
+
+| Requested | Flutter equivalent used here | Why |
+|---|---|---|
+| Gradle version catalog (`libs.versions.toml`) | Pinned, grouped `pubspec.yaml` + `docs/DEPENDENCIES.md` | Dart dependencies are resolved by pub, not Gradle |
+| KSP (not kapt) | Dart `build_runner` only where needed; no kapt/KSP in Flutter | Flutter has no kapt/KSP |
+| Hilt | `get_it` constructor-based service locator in `lib/core/di.dart` | Same DI intent without Java/Kotlin annotation processing |
+| Room + FTS4 + migrations | `sqflite` schema v2 with exported SQL, migrations, FTS4 virtual tables | Same SQLite engine |
+| Paging 3 | `PagingController` with `LIMIT/OFFSET` Room-style queries | Same UX outcome |
+| WorkManager | `workmanager` plugin writing to a local analytics cache table | Same scheduled-local-work outcome |
+| DataStore | Typed `SettingsStore` over `shared_preferences` | Same local key/value purpose |
+| Navigation Compose typed routes | Typed `VxRoute` classes + `go_router`, `PopScope`, edge-to-edge | Same navigation structure is preserved |
+| SplashScreen API | Animated Flutter splash screen (native splash optional later) | Avoids risky native migration |
+| Glance widget | **Skipped** | Explicitly optional; stability risk |
+
+**Tooling note:** `git` is not installed on this machine, so per-phase `git commit` cannot be executed. `./gradlew testDebugUnitTest` is also not meaningful for a Flutter/Dart project. Each phase will instead run:
+
+```powershell
+C:\flutter\bin\flutter.bat test --no-pub
+C:\flutter\bin\flutter.bat analyze --no-pub
+C:\flutter\bin\flutter.bat build apk --debug --no-pub
+.\android\gradlew.bat assembleDebug
+```
+
+If Git is installed later, the phase checkpoints can be committed retroactively using the messages listed below.
+
+---
+
+## Phase 1 — Modern architecture and tech
+
+**Commit message:** `refactor: modernize architecture, persistence and security`
+
+- [ ] Add pinned dependency groups in `pubspec.yaml`: `get_it`, `workmanager`, `flutter_secure_storage`, `encrypt`, `local_auth`, `dynamic_color`, `shared_preferences` wrapper.
+- [ ] Create `lib/core/di.dart` with constructor-injected repositories/controllers.
+- [ ] Create `lib/core/mvi.dart` with immutable `UiState`, `UiEvent`, `UiEffect` and effect streaming.
+- [ ] Migrate new/redesigned screens to MVI; keep existing `ChangeNotifier` screens working during transition.
+- [ ] Add typed route classes in `lib/core/routes.dart` and `PopScope` predictive-back handling.
+- [ ] Enable edge-to-edge system UI.
+- [ ] Upgrade SQLite to version 2 with:
+  - exported schema SQL in `docs/schemas/venturex_v2.sql`
+  - `onUpgrade` migration from v1
+  - FTS4 tables for companies and reviews with ranking
+  - extra indices and `helpful_votes` table
+  - seed review timestamps spread over the last 12 months
+- [ ] Add paged/lazy company and review queries.
+- [ ] Add `analytics_cache` table and a `workmanager` task that recomputes category stats and sentiment trends; show “last updated”.
+- [ ] Replace password hashing with PBKDF2-HMAC-SHA256 (high iteration count, per-user salt) and migrate legacy users on next successful login.
+- [ ] Encrypt the session token with AES-GCM using Keystore-backed keys via `flutter_secure_storage`.
+- [ ] Add optional biometric unlock in Profile using `local_auth`.
+- [ ] Add typed `SettingsStore` for theme mode, dynamic color, onboarding-complete and biometric toggle.
+- [ ] Add Material You dynamic color with branded fallback.
+- [ ] Add responsive shell: bottom bar on phones, rail on tablets/foldables, two-pane list-detail on wide screens.
+
+---
+
+## Phase 2 — Smarter on-device analytics
+
+**Commit message:** `feat: explainable analytics v2 with uncertainty and clustering`
+
+- [ ] Extend `sentiment.dart` into a VADER-style engine: negation, boosters, punctuation, CAPS, emoji, sentence-level aggregation. Keep all 9 existing sentiment tests green.
+- [ ] Extend `aspects.dart` to price, UX, support, reliability, delivery, trust, features, performance with stemmed lexicons and per-sentence aspect sentiment.
+- [ ] Add BM25 to `tfidf.dart`; expose hybrid TF-IDF/BM25 ranking and “why this matched” keywords.
+- [ ] Add `logic/clustering.dart` with k-means over negative-sentence vectors; surface themes, representative sentences and share of negatives.
+- [ ] Add `logic/viability_v2.dart` preserving the four component scores and adding:
+  - deterministic 1000-run Monte Carlo confidence interval
+  - stability rating
+  - sensitivity analysis
+  - live what-if recomputation for budget/team/price/segment
+- [ ] Upgrade pivot recommender to always show supporting numbers.
+- [ ] Add monthly sentiment trend aggregation and momentum calculation.
+- [ ] Add unit tests for every new algorithm; total tests > 50.
+- [ ] Add widget tests for login, add-review validation and the evaluator wizard.
+
+---
+
+## Phase 3 — Premium UI/UX redesign
+
+**Commit message:** `design: premium adaptive design system and screen redesign`
+
+- [ ] Create `lib/core/designsystem/` with tokens, typography, shapes, motion and reusable components.
+- [ ] Bundle a better font if obtainable offline-licensed; otherwise tune the default type scale.
+- [ ] Polished light **and** dark themes; dynamic color toggle in Profile.
+- [ ] Components: gradient hero, tonal/glassy cards, animated Canvas gauge, radar chart, aspect heatmap, sparklines, animated counters, aspect chips, rating bars, sentiment pills, shimmer loaders, illustrated empty/error states, filter bottom sheets, swipe-to-delete with undo, pull-to-refresh.
+- [ ] Motion: container transitions, animated tabs, verdict reveal with haptics, staggered entrances, evaluator progress.
+- [ ] 3-page animated onboarding shown once, then login; animated splash.
+- [ ] Redesign Login/Register, Home, Companies, Company detail, Add/Edit review, Evaluator wizard, Result, History/Compare, Profile/Settings.
+- [ ] Accessibility: 48dp targets, content descriptions, TalkBack ordering, 200% font scaling.
+
+---
+
+## Phase 4 — Extras that impress
+
+**Commit message:** `feat: pdf export, watchlist and performance polish`
+
+- [ ] Styled PDF report via the `pdf` package, shared with `share_plus`.
+- [ ] Side-by-side compare with overlaid radar.
+- [ ] Company watchlist with home section.
+- [ ] Performance pass: stable keys, `derivedStateOf`/selectors, no main-thread DB work.
+- [ ] Skip Glance widget to protect stability.
+
+---
+
+## Final acceptance checklist
+
+- [ ] `flutter test` and widget tests pass (>50 tests)
+- [ ] `flutter analyze` clean
+- [ ] `flutter build apk --debug` and `android/gradlew assembleDebug` pass
+- [ ] No `INTERNET` permission, no API keys, no network packages (grep proof in docs)
+- [ ] Literature review, UI design, navigation, validation, presentation docs and Demo Mode still satisfied
+- [ ] README lists new technologies and algorithms
+- [ ] `docs/ARCHITECTURE.md`, `docs/TECH_STACK.md`, `docs/NAVIGATION_MAP.md` updated
+- [ ] Visual QA screenshots saved to `docs/screenshots/` if a stable emulator/device is available
+- [ ] Phase commits made if Git becomes available
