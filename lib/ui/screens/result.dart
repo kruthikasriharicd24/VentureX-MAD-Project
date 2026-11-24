@@ -116,6 +116,12 @@ class ResultScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: VxSpacing.md),
+          _ConfidenceCard(entity: entity),
+          const SizedBox(height: VxSpacing.md),
+          _ThemeCard(entity: entity),
+          const SizedBox(height: VxSpacing.md),
+          _SensitivityCard(entity: entity),
+          const SizedBox(height: VxSpacing.md),
           SectionCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,7 +230,7 @@ class _CompetitorCard extends StatelessWidget {
         children: [
           SectionHeading(
               title: 'Closest competitors',
-              subtitle: 'TF-IDF similarity to your idea text'),
+              subtitle: 'TF-IDF + BM25, with matched terms'),
           const SizedBox(height: VxSpacing.sm),
           if (competitors.isEmpty)
             const Text('No comparable companies found.'),
@@ -241,11 +247,15 @@ class _CompetitorCard extends StatelessWidget {
                           children: [
                             Text(entry.value.name,
                                 style: Theme.of(context).textTheme.titleSmall),
-                            Text(entry.value.category,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelSmall
-                                    ?.copyWith(color: VxColors.muted)),
+                            Text(
+                              entry.value.why.isEmpty
+                                  ? entry.value.category
+                                  : '${entry.value.category} · ${entry.value.why}',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(color: VxColors.muted),
+                            ),
                           ],
                         ),
                       ),
@@ -309,6 +319,160 @@ class _PainPointCard extends StatelessWidget {
                   ),
                 ),
               ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConfidenceCard extends StatelessWidget {
+  const _ConfidenceCard({required this.entity});
+
+  final EvaluationEntity entity;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = (entity.confidenceHigh - entity.confidenceLow).round();
+    return SectionCard(
+      color: VxColors.brandSoft,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.gps_fixed, size: 18, color: VxColors.primary),
+              const SizedBox(width: VxSpacing.sm),
+              Text('Confidence & stability',
+                  style: Theme.of(context).textTheme.titleSmall),
+              const Spacer(),
+              SentimentBadge(
+                  label: entity.stability,
+                  score: entity.stability == 'High'
+                      ? 0.8
+                      : entity.stability == 'Medium'
+                          ? 0.3
+                          : -0.4),
+            ],
+          ),
+          const SizedBox(height: VxSpacing.sm),
+          Text(
+            '${entity.confidenceLow.round()}–${entity.confidenceHigh.round()} / 100 '
+            '(±$width spread from 1,000 on-device resamples)',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThemeCard extends StatelessWidget {
+  const _ThemeCard({required this.entity});
+
+  final EvaluationEntity entity;
+
+  @override
+  Widget build(BuildContext context) {
+    final themes = ReportFormatter.themes(entity);
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeading(
+            title: 'What reviewers keep repeating',
+            subtitle: 'Deterministic k-means over negative sentences',
+          ),
+          const SizedBox(height: VxSpacing.sm),
+          if (themes.isEmpty) const Text('No negative themes detected.'),
+          ...themes.map(
+            (theme) => Padding(
+              padding: const EdgeInsets.only(bottom: VxSpacing.sm),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(VxSpacing.sm),
+                decoration: BoxDecoration(
+                  color: VxColors.negativeBright.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(theme.label,
+                              style: Theme.of(context).textTheme.titleSmall),
+                        ),
+                        Text('${(theme.share * 100).toInt()}%',
+                            style: Theme.of(context).textTheme.labelMedium),
+                      ],
+                    ),
+                    if (theme.representative.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('“${theme.representative}”',
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SensitivityCard extends StatelessWidget {
+  const _SensitivityCard({required this.entity});
+
+  final EvaluationEntity entity;
+
+  @override
+  Widget build(BuildContext context) {
+    final factors = ReportFormatter.sensitivity(entity);
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeading(
+            title: 'What moves the score',
+            subtitle: 'Sensitivity analysis on your inputs',
+          ),
+          const SizedBox(height: VxSpacing.sm),
+          if (factors.isEmpty) const Text('No sensitivity data on this older report.'),
+          ...factors.map(
+            (factor) => Padding(
+              padding: const EdgeInsets.only(bottom: VxSpacing.sm),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 110,
+                    child: Text(factor.name,
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ),
+                  Expanded(
+                    child: LinearProgressIndicator(
+                      value: (factor.high / 100).clamp(0, 1),
+                      minHeight: 8,
+                      color: VxColors.primary,
+                      backgroundColor: VxColors.brandSoft,
+                    ),
+                  ),
+                  const SizedBox(width: VxSpacing.sm),
+                  Text(
+                    '${factor.delta >= 0 ? '+' : ''}${factor.delta.toInt()}',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: factor.delta >= 0
+                              ? VxColors.positive
+                              : VxColors.negative,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

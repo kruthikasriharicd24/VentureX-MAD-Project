@@ -6,8 +6,9 @@ import 'package:venturex/data/repository.dart';
 import 'package:venturex/data/seed.dart';
 import 'package:venturex/logic/aspects.dart';
 import 'package:venturex/logic/sentiment.dart';
+import 'package:venturex/logic/trends.dart';
 import 'package:venturex/logic/types.dart';
-import 'package:venturex/logic/viability.dart';
+import 'package:venturex/logic/viability_v2.dart';
 
 /// Application-wide controller. Owns the repository, session and all derived
 /// read models used by the screens.
@@ -119,6 +120,7 @@ class AppState extends ChangeNotifier {
         ? 0.0
         : evaluations.fold<double>(0, (sum, e) => sum + e.viabilityScore) /
             evaluations.length;
+    final monthly = MonthlyTrendAnalyzer.analyze(reviews);
     return DashboardData(
       trends: trends,
       recentReviews: recent,
@@ -126,6 +128,8 @@ class AppState extends ChangeNotifier {
       totalReviews: reviews.length,
       evaluationCount: evaluations.length,
       averageViability: viability,
+      monthlySentiment: monthly,
+      sentimentMomentum: MonthlyTrendAnalyzer.momentum(monthly),
     );
   }
 
@@ -263,7 +267,7 @@ class AppState extends ChangeNotifier {
       budget: budget,
       teamSize: teamSize,
     );
-    final result = ViabilityEngine.evaluate(input, companies, reviews);
+    final result = ViabilityV2.evaluate(input, companies, reviews);
     return repository.saveEvaluation(current, input, result);
   }
 

@@ -7,15 +7,15 @@ import 'package:venturex/data/models.dart';
 
 /// DAO layer over the single local SQLite file `venturex.db`.
 ///
-/// Schema v2 adds FTS4 indices, helpful votes, an analytics cache and the
-/// transactional primitives used by the repository. The schema is exported to
-/// `docs/schema/venturex_v2.sql` for review.
+/// Schema v3 adds FTS4 indices, helpful votes, an analytics cache and the
+/// explainability columns written by the v2 scoring engine. The schema is
+/// exported to `docs/schema/venturex_v3.sql` for review.
 class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 2;
-  static const String schemaName = 'venturex_v2.sql';
+  static const int schemaVersion = 3;
+  static const String schemaName = 'venturex_v3.sql';
 
   Database? _db;
   String? _customPath;
@@ -121,6 +121,11 @@ class AppDatabase {
         competitors TEXT,
         painPoints TEXT,
         created_at INTEGER,
+        confidence_low REAL NOT NULL DEFAULT 0,
+        confidence_high REAL NOT NULL DEFAULT 100,
+        stability TEXT NOT NULL DEFAULT 'Medium',
+        sensitivity TEXT NOT NULL DEFAULT '',
+        themes TEXT NOT NULL DEFAULT '',
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     ''');
@@ -142,6 +147,18 @@ class AppDatabase {
           'CREATE INDEX IF NOT EXISTS idx_evaluations_created_at ON idea_evaluations(created_at)');
       await _createV2Objects(db);
       await _backfillFts(db);
+    }
+    if (oldVersion < 3) {
+      await db.execute(
+          'ALTER TABLE idea_evaluations ADD COLUMN confidence_low REAL NOT NULL DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE idea_evaluations ADD COLUMN confidence_high REAL NOT NULL DEFAULT 100');
+      await db.execute(
+          "ALTER TABLE idea_evaluations ADD COLUMN stability TEXT NOT NULL DEFAULT 'Medium'");
+      await db.execute(
+          "ALTER TABLE idea_evaluations ADD COLUMN sensitivity TEXT NOT NULL DEFAULT ''");
+      await db.execute(
+          "ALTER TABLE idea_evaluations ADD COLUMN themes TEXT NOT NULL DEFAULT ''");
     }
   }
 

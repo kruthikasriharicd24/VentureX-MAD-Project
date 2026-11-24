@@ -5,6 +5,9 @@ import 'package:provider/provider.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/core/theme.dart';
 import 'package:venturex/data/models.dart';
+import 'package:venturex/logic/types.dart';
+import 'package:venturex/logic/viability.dart';
+import 'package:venturex/logic/viability_v2.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/evaluation_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
@@ -285,7 +288,190 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
             ],
           ),
         ),
+        const SizedBox(height: VxSpacing.md),
+        _WhatIfPanel(
+          form: form,
+          companies: app.companies,
+          reviews: app.reviews,
+        ),
         const SizedBox(height: VxSpacing.lg),
+      ],
+    );
+  }
+}
+
+/// Live what-if lab: budget, team, price point and segment are recomputed on
+/// every change with the same classical formulas used by the saved verdict.
+class _WhatIfPanel extends StatefulWidget {
+  const _WhatIfPanel({
+    required this.form,
+    required this.companies,
+    required this.reviews,
+  });
+
+  final IdeaFormState form;
+  final List<CompanyEntity> companies;
+  final List<ReviewEntity> reviews;
+
+  @override
+  State<_WhatIfPanel> createState() => _WhatIfPanelState();
+}
+
+class _WhatIfPanelState extends State<_WhatIfPanel> {
+  static const segments = ['Not set', 'Students', 'Professionals', 'SMB', 'Enterprise'];
+
+  late double _budget;
+  late int _team;
+  double _price = 199;
+  String _segment = segments.first;
+
+  @override
+  void initState() {
+    super.initState();
+    _budget = (double.tryParse(widget.form.budget) ?? 85000).clamp(0.0, 300000.0);
+    _team = int.tryParse(widget.form.teamSize) ?? 3;
+  }
+
+  EvaluationInput get _input => EvaluationInput(
+        ideaName: widget.form.ideaName,
+        category: widget.form.category,
+        problemStatement: widget.form.problemStatement,
+        targetAudience: widget.form.targetAudience,
+        revenueModel: widget.form.revenueModel,
+        budget: _budget <= 0 ? 1 : _budget,
+        teamSize: _team < 1 ? 1 : _team,
+        pricePoint: _price,
+        segment: _segment == segments.first ? '' : _segment,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final base = ViabilityEngine.evaluate(
+      _input,
+      widget.companies,
+      widget.reviews,
+    );
+    final projection = ViabilityV2.project(_input, base.breakdown);
+    final positive = projection.delta >= 0;
+
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeading(
+            title: 'Live what-if lab',
+            subtitle: 'Drag a lever — the projection updates instantly, offline',
+          ),
+          const SizedBox(height: VxSpacing.md),
+          _slider(
+            label: 'Budget',
+            value: _budget,
+            min: 0,
+            max: 300000,
+            divisions: 60,
+            display: '₹${_budget.round()}',
+            onChanged: (value) => setState(() => _budget = value),
+          ),
+          _slider(
+            label: 'Team size',
+            value: _team.toDouble(),
+            min: 1,
+            max: 12,
+            divisions: 11,
+            display: '$_team',
+            onChanged: (value) => setState(() => _team = value.round()),
+          ),
+          _slider(
+            label: 'Price point',
+            value: _price,
+            min: 0,
+            max: 1000,
+            divisions: 100,
+            display: '₹${_price.round()}',
+            onChanged: (value) => setState(() => _price = value),
+          ),
+          const SizedBox(height: VxSpacing.sm),
+          DropdownButtonFormField<String>(
+            initialValue: _segment,
+            decoration: const InputDecoration(labelText: 'Primary segment'),
+            items: [
+              for (final segment in segments)
+                DropdownMenuItem(value: segment, child: Text(segment)),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _segment = value);
+            },
+          ),
+          const SizedBox(height: VxSpacing.md),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(VxSpacing.md),
+            decoration: BoxDecoration(
+              color: positive
+                  ? VxColors.positive.withValues(alpha: 0.10)
+                  : VxColors.negative.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Projected score',
+                          style: Theme.of(context).textTheme.labelSmall),
+                      Text('${projection.score.round()} / 100',
+                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                color: positive ? VxColors.positive : VxColors.negative,
+                                fontWeight: FontWeight.w800,
+                              )),
+                    ],
+                  ),
+                ),
+                Text(
+                  '${positive ? '+' : ''}${projection.delta.toInt()}',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: positive ? VxColors.positive : VxColors.negative,
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: VxSpacing.xs),
+          Text(projection.note, style: Theme.of(context).textTheme.labelSmall),
+        ],
+      ),
+    );
+  }
+
+  Widget _slider({
+    required String label,
+    required double value,
+    required double min,
+    required double max,
+    required int divisions,
+    required String display,
+    required ValueChanged<double> onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+            const Spacer(),
+            Text(display, style: Theme.of(context).textTheme.labelMedium),
+          ],
+        ),
+        Slider(
+          value: value.clamp(min, max),
+          min: min,
+          max: max,
+          divisions: divisions,
+          label: display,
+          onChanged: onChanged,
+        ),
       ],
     );
   }

@@ -7,6 +7,7 @@ import 'package:venturex/core/routes.dart';
 import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/core/theme.dart';
 import 'package:venturex/logic/sentiment.dart';
+import 'package:venturex/logic/trends.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/widgets/chart.dart';
 import 'package:venturex/ui/widgets/design.dart';
@@ -182,6 +183,52 @@ class DashboardScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: VxSpacing.sm),
                 SentimentChart(trends: data.trends),
+              ],
+            ),
+          ),
+          const SizedBox(height: VxSpacing.md),
+          SectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SectionHeading(
+                  title: 'Sentiment momentum',
+                  subtitle:
+                      '${MonthlyTrendAnalyzer.describe(data.sentimentMomentum)} · '
+                      '${data.sentimentMomentum >= 0 ? '+' : ''}'
+                      '${(data.sentimentMomentum * 100).toInt()} points',
+                ),
+                const SizedBox(height: VxSpacing.sm),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final month in data.monthlySentiment)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: Column(
+                            children: [
+                              Container(
+                                height: (56 +
+                                        month.averageSentiment.clamp(-1.0, 1.0) *
+                                            34)
+                                    .toDouble(),
+                                decoration: BoxDecoration(
+                                  color: month.averageSentiment >= 0
+                                      ? VxColors.primary
+                                      : VxColors.negativeBright,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(month.shortLabel.split(' ').first,
+                                  style: Theme.of(context).textTheme.labelSmall),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

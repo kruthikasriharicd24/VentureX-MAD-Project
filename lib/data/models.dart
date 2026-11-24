@@ -1,3 +1,5 @@
+import 'package:venturex/logic/types.dart';
+
 /// SQLite-backed user row.
 class UserEntity {
   final int id;
@@ -161,6 +163,9 @@ class ReviewEntity {
 }
 
 /// SQLite-backed idea evaluation row.
+///
+/// v3 columns carry the Monte Carlo interval, stability rating, sensitivity
+/// table and k-means pain themes computed by the v2 analytics engine.
 class EvaluationEntity {
   final int id;
   final int userId;
@@ -181,6 +186,11 @@ class EvaluationEntity {
   final String competitors;
   final String painPoints;
   final int createdAt;
+  final double confidenceLow;
+  final double confidenceHigh;
+  final String stability;
+  final String sensitivity;
+  final String themes;
 
   const EvaluationEntity({
     this.id = 0,
@@ -202,6 +212,11 @@ class EvaluationEntity {
     required this.competitors,
     required this.painPoints,
     required this.createdAt,
+    this.confidenceLow = 0,
+    this.confidenceHigh = 100,
+    this.stability = 'Medium',
+    this.sensitivity = '',
+    this.themes = '',
   });
 
   factory EvaluationEntity.fromMap(Map<String, Object?> map) => EvaluationEntity(
@@ -225,6 +240,11 @@ class EvaluationEntity {
         competitors: map['competitors'] as String? ?? '',
         painPoints: map['painPoints'] as String? ?? '',
         createdAt: (map['created_at'] as num?)?.toInt() ?? 0,
+        confidenceLow: (map['confidence_low'] as num?)?.toDouble() ?? 0,
+        confidenceHigh: (map['confidence_high'] as num?)?.toDouble() ?? 100,
+        stability: map['stability'] as String? ?? 'Medium',
+        sensitivity: map['sensitivity'] as String? ?? '',
+        themes: map['themes'] as String? ?? '',
       );
 
   Map<String, Object?> toMap() => {
@@ -247,6 +267,11 @@ class EvaluationEntity {
         'competitors': competitors,
         'painPoints': painPoints,
         'created_at': createdAt,
+        'confidence_low': confidenceLow,
+        'confidence_high': confidenceHigh,
+        'stability': stability,
+        'sensitivity': sensitivity,
+        'themes': themes,
       };
 }
 
@@ -290,6 +315,8 @@ class DashboardData {
   final int totalReviews;
   final int evaluationCount;
   final double averageViability;
+  final List<MonthlySentiment> monthlySentiment;
+  final double sentimentMomentum;
 
   const DashboardData({
     this.trends = const [],
@@ -298,6 +325,8 @@ class DashboardData {
     this.totalReviews = 0,
     this.evaluationCount = 0,
     this.averageViability = 0,
+    this.monthlySentiment = const [],
+    this.sentimentMomentum = 0,
   });
 }
 

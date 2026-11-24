@@ -5,6 +5,7 @@ import 'package:workmanager/workmanager.dart';
 import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/data/database.dart';
 import 'package:venturex/data/seed.dart';
+import 'package:venturex/logic/trends.dart';
 
 /// Offline analytics cache warmed by WorkManager.
 ///
@@ -54,10 +55,20 @@ class AnalyticsCoordinator {
             0, (sum, review) => sum + review.sentimentScore) /
           categoryReviews.length;
     }
+    final monthly = MonthlyTrendAnalyzer.analyze(reviews);
     return {
       'companies': companies.length,
       'reviews': reviews.length,
       'trends': trends,
+      'monthly_sentiment': [
+        for (final month in monthly)
+          {
+            'label': month.shortLabel,
+            'score': month.averageSentiment,
+            'count': month.reviewCount,
+          },
+      ],
+      'momentum': MonthlyTrendAnalyzer.momentum(monthly),
       'generated_at': DateTime.now().millisecondsSinceEpoch,
     };
   }

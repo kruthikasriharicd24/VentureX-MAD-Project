@@ -94,19 +94,21 @@ Phase checkpoints are committed with the messages listed below (baseline commit:
 
 **Commit message:** `feat: explainable analytics v2 with uncertainty and clustering`
 
-- [ ] Extend `sentiment.dart` into a VADER-style engine: negation, boosters, punctuation, CAPS, emoji, sentence-level aggregation. Keep all 9 existing sentiment tests green.
-- [ ] Extend `aspects.dart` to price, UX, support, reliability, delivery, trust, features, performance with stemmed lexicons and per-sentence aspect sentiment.
-- [ ] Add BM25 to `tfidf.dart`; expose hybrid TF-IDF/BM25 ranking and “why this matched” keywords.
-- [ ] Add `logic/clustering.dart` with k-means over negative-sentence vectors; surface themes, representative sentences and share of negatives.
-- [ ] Add `logic/viability_v2.dart` preserving the four component scores and adding:
+- [x] Extend `sentiment.dart` into a VADER-style engine: negation, boosters, punctuation, CAPS, emoji, sentence-level aggregation. All 9 existing sentiment tests remain green.
+- [x] Extend `aspects.dart` to price, UX, support, reliability, delivery, trust, features, performance with stemmed lexicons and per-sentence aspect sentiment.
+- [x] Add BM25 to `tfidf.dart`; expose hybrid TF-IDF/BM25 ranking and “why this matched” keywords.
+- [x] Add `logic/clustering.dart` with k-means over negative-sentence vectors; surface themes, representative sentences and share of negatives.
+- [x] Add `logic/viability_v2.dart` preserving the four component scores and adding:
   - deterministic 1000-run Monte Carlo confidence interval
   - stability rating
   - sensitivity analysis
   - live what-if recomputation for budget/team/price/segment
-- [ ] Upgrade pivot recommender to always show supporting numbers.
-- [ ] Add monthly sentiment trend aggregation and momentum calculation.
-- [ ] Add unit tests for every new algorithm; total tests > 50.
-- [ ] Add widget tests for login, add-review validation and the evaluator wizard.
+- [x] Upgrade pivot recommender to always show supporting numbers.
+- [x] Add monthly sentiment trend aggregation and momentum calculation.
+- [x] Add unit tests for every new algorithm; 91 tests now pass.
+- [x] Add widget tests for login, add-review validation and the evaluator wizard.
+
+Validation: `flutter analyze --no-pub` clean; `flutter test --no-pub` 91/91; `flutter build apk --debug --no-pub` and `gradlew assembleDebug` successful. The legacy scorer still returns `StudyLoop` at `61 / 100` and `Tweak`; v2 metadata is stored in SQLite schema v3 (`docs/schema/venturex_v3.sql`).
 
 ---
 

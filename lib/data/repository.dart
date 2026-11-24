@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:venturex/core/hash.dart';
@@ -309,12 +311,34 @@ class AppRepository {
       verdict: result.verdict,
       recommendations: result.recommendations.join('\n'),
       competitors: result.competitors
-          .map((c) => '${c.name}|${c.similarity}|${c.rating}|${c.category}')
+          .map((c) =>
+              '${c.name}|${c.similarity}|${c.rating}|${c.category}|${c.bm25}|${c.whyTerms.join(',')}')
           .join('\n'),
       painPoints: result.painPoints
           .map((p) => '${p.aspect}|${p.mentions}|${p.share}')
           .join('\n'),
       createdAt: DateTime.now().millisecondsSinceEpoch,
+      confidenceLow: result.confidenceLow,
+      confidenceHigh: result.confidenceHigh,
+      stability: result.stability,
+      sensitivity: jsonEncode(result.sensitivity
+          .map((f) => {
+                'name': f.name,
+                'low': f.low,
+                'high': f.high,
+                'delta': f.delta,
+                'detail': f.detail,
+              })
+          .toList()),
+      themes: jsonEncode(result.themes
+          .map((t) => {
+                'label': t.label,
+                'mentions': t.mentions,
+                'share': t.share,
+                'representative': t.representative,
+                'keywords': t.keywords,
+              })
+          .toList()),
     );
     final id = await _db.transaction((tx) => tx.insert(
           'idea_evaluations',
