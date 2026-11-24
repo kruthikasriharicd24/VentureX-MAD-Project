@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
-import 'package:venturex/core/theme.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/logic/aspects.dart';
 import 'package:venturex/logic/report.dart';
@@ -52,16 +52,13 @@ class ResultScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(VxSpacing.md),
         children: [
-          GradientCard(
-            brush: VxColors.coolGradient,
+          VxHero(
+            eyebrow: 'VERDICT · ${entity.category.toUpperCase()}',
+            title: entity.ideaName,
+            subtitle: 'Your idea, scored from local evidence only.',
+            gradient: VxColors.coolGradient,
             child: Column(
               children: [
-                Text('${entity.ideaName} · ${entity.category}',
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelSmall
-                        ?.copyWith(color: Colors.white.withValues(alpha: 0.8))),
-                const SizedBox(height: VxSpacing.sm),
                 AnimatedScoreGauge(
                   score: entity.viabilityScore,
                   label: entity.verdict,
@@ -84,31 +81,53 @@ class ResultScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: VxSpacing.md),
-          SectionCard(
+          VxTonalCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeading(
+                VxSectionHeader(
                   title: 'Score breakdown',
                   subtitle: 'Every number has a reason',
                 ),
                 const SizedBox(height: VxSpacing.md),
-                ScoreBar(
+                Center(
+                  child: VxRadarChart(
+                    labels: const [
+                      'Demand',
+                      'Gap',
+                      'Competition',
+                      'Feasibility',
+                    ],
+                    series: [
+                      [
+                        entity.marketDemand,
+                        entity.painPointGap,
+                        entity.competitionSaturation,
+                        entity.feasibility,
+                      ],
+                    ],
+                    colors: [color],
+                    maxValue: 100,
+                    size: 220,
+                  ),
+                ),
+                const SizedBox(height: VxSpacing.md),
+                VxScoreBar(
                     label: 'Market demand',
                     value: entity.marketDemand,
                     color: VxColors.primary),
                 const SizedBox(height: VxSpacing.md),
-                ScoreBar(
+                VxScoreBar(
                     label: 'Pain-point gap',
                     value: entity.painPointGap,
                     color: VxColors.secondary),
                 const SizedBox(height: VxSpacing.md),
-                ScoreBar(
+                VxScoreBar(
                     label: 'Competition saturation',
                     value: entity.competitionSaturation,
                     color: VxColors.negativeBright),
                 const SizedBox(height: VxSpacing.md),
-                ScoreBar(
+                VxScoreBar(
                     label: 'Feasibility',
                     value: entity.feasibility,
                     color: VxColors.tertiary),
@@ -122,11 +141,11 @@ class ResultScreen extends StatelessWidget {
           const SizedBox(height: VxSpacing.md),
           _SensitivityCard(entity: entity),
           const SizedBox(height: VxSpacing.md),
-          SectionCard(
+          VxTonalCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeading(
+                VxSectionHeader(
                     title: 'Recommendations', subtitle: 'Based on local evidence'),
                 const SizedBox(height: VxSpacing.sm),
                 ...entity.recommendations
@@ -162,7 +181,7 @@ class ResultScreen extends StatelessWidget {
           const SizedBox(height: VxSpacing.md),
           _PainPointCard(entity: entity),
           const SizedBox(height: VxSpacing.md),
-          SectionCard(
+          VxTonalCard(
             color: VxColors.brandSoft,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,11 +243,11 @@ class _CompetitorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final competitors = ReportFormatter.competitors(entity);
-    return SectionCard(
+    return VxTonalCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeading(
+          VxSectionHeader(
               title: 'Closest competitors',
               subtitle: 'TF-IDF + BM25, with matched terms'),
           const SizedBox(height: VxSpacing.sm),
@@ -285,11 +304,11 @@ class _PainPointCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final points = ReportFormatter.painPoints(entity);
-    return SectionCard(
+    return VxTonalCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeading(
+          VxSectionHeader(
               title: 'Unmet pain points',
               subtitle: 'Negative aspects in the same category'),
           const SizedBox(height: VxSpacing.sm),
@@ -333,7 +352,7 @@ class _ConfidenceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = (entity.confidenceHigh - entity.confidenceLow).round();
-    return SectionCard(
+    return VxTonalCard(
       color: VxColors.brandSoft,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -345,7 +364,7 @@ class _ConfidenceCard extends StatelessWidget {
               Text('Confidence & stability',
                   style: Theme.of(context).textTheme.titleSmall),
               const Spacer(),
-              SentimentBadge(
+              VxSentimentPill(
                   label: entity.stability,
                   score: entity.stability == 'High'
                       ? 0.8
@@ -374,11 +393,11 @@ class _ThemeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themes = ReportFormatter.themes(entity);
-    return SectionCard(
+    return VxTonalCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeading(
+          VxSectionHeader(
             title: 'What reviewers keep repeating',
             subtitle: 'Deterministic k-means over negative sentences',
           ),
@@ -431,11 +450,11 @@ class _SensitivityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final factors = ReportFormatter.sensitivity(entity);
-    return SectionCard(
+    return VxTonalCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeading(
+          VxSectionHeader(
             title: 'What moves the score',
             subtitle: 'Sensitivity analysis on your inputs',
           ),
@@ -509,34 +528,30 @@ class IdeaDetailScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(VxSpacing.md),
         children: [
-          GradientCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          VxHero(
+            eyebrow: 'SAVED EVALUATION',
+            title: entity.ideaName,
+            subtitle: entity.category,
+            child: Row(
               children: [
-                CategoryPill(category: entity.category),
-                const SizedBox(height: VxSpacing.md),
-                Row(
-                  children: [
-                    Text('${entity.viabilityScore.toInt()}/100',
-                        style: Theme.of(context)
-                            .textTheme
-                            .displayMedium
-                            ?.copyWith(color: Colors.white)),
-                    const Spacer(),
-                    VerdictPill(
-                        label: entity.verdict,
-                        color: VxColors.verdictColor(entity.verdict)),
-                  ],
-                ),
+                Text('${entity.viabilityScore.toInt()}/100',
+                    style: Theme.of(context)
+                        .textTheme
+                        .displayMedium
+                        ?.copyWith(color: Colors.white)),
+                const Spacer(),
+                VerdictPill(
+                    label: entity.verdict,
+                    color: VxColors.verdictColor(entity.verdict)),
               ],
             ),
           ),
           const SizedBox(height: VxSpacing.md),
-          SectionCard(
+          VxTonalCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeading(title: 'Original inputs'),
+                VxSectionHeader(title: 'Original inputs'),
                 _DetailRow(label: 'Problem', value: entity.problemStatement),
                 _DetailRow(label: 'Audience', value: entity.targetAudience),
                 _DetailRow(label: 'Revenue', value: entity.revenueModel),
@@ -546,28 +561,28 @@ class IdeaDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: VxSpacing.md),
-          SectionCard(
+          VxTonalCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeading(title: 'Score breakdown'),
+                VxSectionHeader(title: 'Score breakdown'),
                 const SizedBox(height: VxSpacing.sm),
-                ScoreBar(
+                VxScoreBar(
                     label: 'Market demand',
                     value: entity.marketDemand,
                     color: VxColors.primary),
                 const SizedBox(height: VxSpacing.md),
-                ScoreBar(
+                VxScoreBar(
                     label: 'Pain-point gap',
                     value: entity.painPointGap,
                     color: VxColors.secondary),
                 const SizedBox(height: VxSpacing.md),
-                ScoreBar(
+                VxScoreBar(
                     label: 'Competition saturation',
                     value: entity.competitionSaturation,
                     color: VxColors.negativeBright),
                 const SizedBox(height: VxSpacing.md),
-                ScoreBar(
+                VxScoreBar(
                     label: 'Feasibility',
                     value: entity.feasibility,
                     color: VxColors.tertiary),
@@ -575,11 +590,11 @@ class IdeaDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: VxSpacing.md),
-          SectionCard(
+          VxTonalCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeading(title: 'Recommendations'),
+                VxSectionHeader(title: 'Recommendations'),
                 ...entity.recommendations
                     .split('\n')
                     .where((line) => line.trim().isNotEmpty)
@@ -592,7 +607,7 @@ class IdeaDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: VxSpacing.md),
-          SectionCard(
+          VxTonalCard(
             color: VxColors.brandSoft,
             child: Text(ViabilityEngine.formula,
                 style: Theme.of(context).textTheme.bodySmall),

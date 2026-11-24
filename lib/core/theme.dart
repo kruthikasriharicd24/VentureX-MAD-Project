@@ -106,7 +106,10 @@ ThemeData buildVxTheme({
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
+    // Roboto ships with Android; fall back to the platform UI font elsewhere.
+    // No font assets are bundled, keeping the build fully offline.
     fontFamily: 'Roboto',
+    fontFamilyFallback: const ['Segoe UI', ' sans-serif'],
     textTheme: const TextTheme(
       displayLarge: TextStyle(
           fontSize: 48, height: 54 / 48, fontWeight: FontWeight.bold, letterSpacing: -1.5),
@@ -157,6 +160,154 @@ ThemeData buildVxTheme({
               : FontWeight.w500,
         );
       }),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: scheme.surface,
+      selectedIconTheme: IconThemeData(color: scheme.primary, size: 24),
+      unselectedIconTheme:
+          IconThemeData(color: scheme.onSurfaceVariant, size: 24),
+      selectedLabelTextStyle: TextStyle(
+        color: scheme.primary,
+        fontWeight: FontWeight.w700,
+        fontSize: 12,
+      ),
+      unselectedLabelTextStyle: TextStyle(
+        color: scheme.onSurfaceVariant,
+        fontWeight: FontWeight.w500,
+        fontSize: 12,
+      ),
+      indicatorColor: scheme.primaryContainer,
+      elevation: 0,
+    ),
+    appBarTheme: AppBarTheme(
+      centerTitle: false,
+      backgroundColor: scheme.surface.withValues(alpha: 0.92),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 1,
+      titleTextStyle: TextStyle(
+        color: scheme.onSurface,
+        fontSize: 21,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.3,
+      ),
+      iconTheme: IconThemeData(color: scheme.onSurface),
+    ),
+    cardTheme: CardThemeData(
+      elevation: 0,
+      color: scheme.surfaceContainerLow,
+      surfaceTintColor: Colors.transparent,
+      margin: const EdgeInsets.all(8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: scheme.outline.withValues(alpha: 0.10)),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: isDark ? scheme.surfaceContainerHighest : Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: scheme.outline.withValues(alpha: 0.35)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: scheme.outline.withValues(alpha: 0.35)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: scheme.primary, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: scheme.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: scheme.error, width: 2),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+      selectedColor: scheme.primaryContainer,
+      labelStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+      secondaryLabelStyle: TextStyle(color: scheme.onPrimaryContainer),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      side: BorderSide(color: scheme.outline.withValues(alpha: 0.12)),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      modalBackgroundColor: scheme.surface,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      titleTextStyle: TextStyle(
+        color: scheme.onSurface,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: isDark ? scheme.surfaceContainerHighest : scheme.inverseSurface,
+      contentTextStyle: TextStyle(
+        color: isDark ? scheme.onSurface : scheme.onInverseSurface,
+        fontSize: 13,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    dividerTheme: DividerThemeData(
+      color: scheme.outline.withValues(alpha: 0.12),
+      thickness: 1,
+      space: 1,
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: scheme.primary,
+      linearTrackColor: scheme.primary.withValues(alpha: 0.12),
+      circularTrackColor: scheme.primary.withValues(alpha: 0.12),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: scheme.primary,
+      foregroundColor: scheme.onPrimary,
+      elevation: 2,
+      extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    listTileTheme: ListTileThemeData(
+      minLeadingWidth: 36,
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: VxSpacing.md, vertical: 4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      titleTextStyle: TextStyle(
+        color: scheme.onSurface,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+      ),
+      subtitleTextStyle: TextStyle(
+        color: scheme.onSurfaceVariant,
+        fontSize: 12,
+      ),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: isDark ? scheme.surfaceContainerHighest : scheme.inverseSurface,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      textStyle: TextStyle(
+        color: isDark ? scheme.onSurface : scheme.onInverseSurface,
+        fontSize: 12,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     ),
   );
 }

@@ -85,7 +85,7 @@ class _VentureXAppState extends State<VentureXApp> {
   @override
   void initState() {
     super.initState();
-    _router = buildRouter(widget.app);
+    _router = buildRouter(widget.app, settings: widget.settings);
   }
 
   @override

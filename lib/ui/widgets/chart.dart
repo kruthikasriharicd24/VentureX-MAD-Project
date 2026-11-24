@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
-import 'package:venturex/core/theme.dart';
+import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/data/models.dart';
 
 /// Small offline bar chart of average review sentiment per category.
+///
+/// The public API and its empty/legend strings are deliberately unchanged so
+/// existing widgets and tests can keep using it as a drop-in replacement.
 class SentimentChart extends StatelessWidget {
   const SentimentChart({super.key, required this.trends});
 
@@ -17,58 +20,63 @@ class SentimentChart extends StatelessWidget {
         child: Text('No review data yet.'),
       );
     }
-    return Column(
-      children: [
-        SizedBox(
-          height: 178,
-          child: CustomPaint(
-            size: Size.infinite,
-            painter: _BarChartPainter(trends),
+
+    return Semantics(
+      label: 'Average review sentiment for ${trends.length} categories',
+      child: Column(
+        children: [
+          SizedBox(
+            height: 184,
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: _BarChartPainter(trends),
+            ),
           ),
+          const SizedBox(height: VxSpacing.sm),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: VxSpacing.md,
+            runSpacing: VxSpacing.xs,
+            children: [
+              _legendItem(
+                context,
+                color: VxColors.negativeBright,
+                label: 'Negative',
+              ),
+              _legendItem(
+                context,
+                color: VxColors.warningBright,
+                label: 'Mixed',
+              ),
+              _legendItem(
+                context,
+                color: VxColors.positiveBright,
+                label: 'Positive',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _legendItem(BuildContext context, {required Color color, required String label}) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(height: VxSpacing.sm),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: const BoxDecoration(
-                  color: VxColors.negativeBright, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Text('Negative',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelSmall
-                    ?.copyWith(color: VxColors.muted)),
-            const SizedBox(width: VxSpacing.md),
-            Container(
-              width: 10,
-              height: 10,
-              decoration: const BoxDecoration(
-                  color: VxColors.warningBright, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Text('Mixed',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelSmall
-                    ?.copyWith(color: VxColors.muted)),
-            const SizedBox(width: VxSpacing.md),
-            Container(
-              width: 10,
-              height: 10,
-              decoration: const BoxDecoration(
-                  color: VxColors.positiveBright, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Text('Positive',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelSmall
-                    ?.copyWith(color: VxColors.muted)),
-          ],
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: Theme.of(context)
+              .textTheme
+              .labelSmall
+              ?.copyWith(color: VxTokens.muted(context)),
         ),
       ],
     );
@@ -92,36 +100,56 @@ class _BarChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final baseline = size.height - 26;
-    final top = 12.0;
+    if (size.width <= 0 || trends.isEmpty) return;
+
+    final baseline = size.height - 28;
+    const top = 14.0;
     final chartHeight = baseline - top;
     final step = size.width / trends.length;
 
-    final axis = Paint()
-      ..color = VxColors.muted.withValues(alpha: 0.22)
+    final grid = Paint()
+      ..color = VxColors.muted.withValues(alpha: 0.18)
       ..strokeWidth = 1;
-    canvas.drawLine(Offset(6, baseline), Offset(size.width - 6, baseline), axis);
+
+    // Two quiet guide lines make the zero/midpoint readable without clutter.
+    canvas.drawLine(Offset(6, baseline), Offset(size.width - 6, baseline), grid);
     canvas.drawLine(
-        Offset(6, top + chartHeight / 2),
-        Offset(size.width - 6, top + chartHeight / 2),
-        axis..color = VxColors.muted.withValues(alpha: 0.12));
+      Offset(6, top + chartHeight / 2),
+      Offset(size.width - 6, top + chartHeight / 2),
+      grid..color = VxColors.muted.withValues(alpha: 0.10),
+    );
 
     for (var i = 0; i < trends.length; i++) {
       final trend = trends[i];
       final color = VxColors.sentimentColor(trend.averageSentiment);
       final normalized = ((trend.averageSentiment + 1) / 2).clamp(0.0, 1.0);
-      final barHeight = (chartHeight * normalized).clamp(4.0, chartHeight);
-      final barWidth = (step * 0.52).clamp(10.0, 34.0);
+      final barHeight = (chartHeight * normalized).clamp(6.0, chartHeight);
+      final barWidth = (step * 0.52).clamp(10.0, 36.0);
       final left = 6 + i * step + (step - barWidth) / 2;
       final rect = Rect.fromLTWH(left, baseline - barHeight, barWidth, barHeight);
-      final gradient = LinearGradient(
-        begin: Alignment.bottomCenter,
-        end: Alignment.topCenter,
-        colors: [color.withValues(alpha: 0.45), color],
-      );
+      final radius = Radius.circular(barWidth.clamp(4.0, 8.0));
+
       canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(7)),
-        Paint()..shader = gradient.createShader(rect),
+        RRect.fromRectAndCorners(
+          rect,
+          topLeft: radius,
+          topRight: radius,
+          bottomLeft: Radius.zero,
+          bottomRight: Radius.zero,
+        ),
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [color.withValues(alpha: 0.42), color],
+          ).createShader(rect),
+      );
+
+      // A small cap keeps each bar legible on both light and dark surfaces.
+      canvas.drawCircle(
+        Offset(rect.center.dx, rect.top + 4),
+        2.6,
+        Paint()..color = Colors.white.withValues(alpha: 0.85),
       );
 
       final label = shortLabels[trend.category] ?? trend.category;
@@ -134,11 +162,13 @@ class _BarChartPainter extends CustomPainter {
             fontWeight: FontWeight.w600,
           ),
         ),
+        maxLines: 1,
+        ellipsis: '…',
         textDirection: TextDirection.ltr,
-      )..layout(maxWidth: step);
+      )..layout(maxWidth: step < 8 ? 8 : step);
       textPainter.paint(
         canvas,
-        Offset(6 + i * step + (step - textPainter.width) / 2, baseline + 6),
+        Offset(6 + i * step + (step - textPainter.width) / 2, baseline + 7),
       );
     }
   }

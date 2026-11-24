@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
-import 'package:venturex/core/theme.dart';
 import 'package:venturex/core/validator.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
@@ -89,6 +89,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
@@ -96,169 +97,205 @@ class _AuthScreenState extends State<AuthScreen> {
             return SingleChildScrollView(
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: VxSpacing.lg, vertical: VxSpacing.xl),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const BrandMark(size: 68),
-                      const SizedBox(height: VxSpacing.lg),
-                      Text(
-                        widget.isRegister ? 'Create your account' : 'Welcome back',
-                        style: Theme.of(context).textTheme.headlineMedium,
-                        textAlign: TextAlign.center,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: VxSpacing.lg,
+                        vertical: VxSpacing.lg,
                       ),
-                      const SizedBox(height: VxSpacing.xs),
-                      Text(
-                        widget.isRegister
-                            ? 'Your data stays on this device, always.'
-                            : 'Sign in to your local founder workspace.',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(color: VxColors.muted),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: VxSpacing.xl),
-                      SectionCard(
-                        padding: const EdgeInsets.all(VxSpacing.lg),
-                        child: Column(
-                          children: [
-                            if (widget.isRegister) ...[
-                              VxTextField(
-                                label: 'Full name',
-                                controller: _nameController,
-                                error: _error('name'),
-                                hint: 'Ava Sharma',
-                                prefixIcon: Icons.person_outline,
-                                textInputAction: TextInputAction.next,
-                                onChanged: (_) => _touch('name'),
-                              ),
-                              const SizedBox(height: VxSpacing.md),
-                            ],
-                            VxTextField(
-                              label: 'Email',
-                              controller: _emailController,
-                              error: _error('email'),
-                              hint: 'you@example.com',
-                              keyboardType: TextInputType.emailAddress,
-                              prefixIcon: Icons.mail_outline,
-                              textInputAction: TextInputAction.next,
-                              onChanged: (_) => _touch('email'),
-                            ),
-                            const SizedBox(height: VxSpacing.md),
-                            VxTextField(
-                              label: 'Password',
-                              controller: _passwordController,
-                              error: _error('password'),
-                              hint: 'At least 8 characters',
-                              obscureText: _obscure,
-                              prefixIcon: Icons.lock_outline,
-                              textInputAction: TextInputAction.done,
-                              onChanged: (_) => _touch('password'),
-                              onSubmitted: _submit,
-                            ),
-                            const SizedBox(height: VxSpacing.xs),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton.icon(
-                                onPressed: () => setState(() => _obscure = !_obscure),
-                                icon: Icon(
-                                  _obscure ? Icons.visibility : Icons.visibility_off,
-                                  size: 16,
-                                ),
-                                label: Text(_obscure ? 'Show password' : 'Hide password'),
-                              ),
-                            ),
-                            if (_submitError != null) ...[
-                              const SizedBox(height: VxSpacing.sm),
-                              Text(
-                                _submitError!,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: VxColors.negative),
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                            const SizedBox(height: VxSpacing.md),
-                            VxGradientButton(
-                              label: widget.isRegister
-                                  ? 'Create account'
-                                  : 'Sign in',
-                              onPressed: _submit,
-                              enabled: !_loading,
-                              icon: widget.isRegister ? Icons.person_add : Icons.login,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: VxSpacing.md),
-                      if (!widget.isRegister)
-                        SectionCard(
-                          color: VxColors.brandSoft,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          VxEnter(
+                            child: VxHero(
+                              eyebrow: 'VentureX · private workspace',
+                              title: widget.isRegister
+                                  ? 'Create your account'
+                                  : 'Welcome back',
+                              subtitle: widget.isRegister
+                                  ? 'Your data stays on this device, always.'
+                                  : 'Your private founder workspace, ready when you are.',
+                              child: Row(
                                 children: [
-                                  const Icon(Icons.auto_awesome,
-                                      color: VxColors.secondary, size: 18),
+                                  const BrandMark(size: 36),
                                   const SizedBox(width: VxSpacing.sm),
-                                  Text('Demo account',
-                                      style: Theme.of(context).textTheme.titleSmall),
+                                  Expanded(
+                                    child: Text(
+                                      'OFFLINE  •  EXPLAINABLE  •  ON-DEVICE',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            color: Colors.white.withValues(alpha: 0.82),
+                                            letterSpacing: 1.2,
+                                          ),
+                                    ),
+                                  ),
                                 ],
                               ),
-                              const SizedBox(height: VxSpacing.xs),
-                              Text(
-                                'demo@venturex.app / Demo1234',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: VxColors.muted),
+                            ),
+                          ),
+                          const SizedBox(height: VxSpacing.lg),
+                          VxTonalCard(
+                            padding: const EdgeInsets.all(VxSpacing.lg),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (widget.isRegister) ...[
+                                  VxTextField(
+                                    label: 'Full name',
+                                    controller: _nameController,
+                                    error: _error('name'),
+                                    hint: 'Ava Sharma',
+                                    prefixIcon: Icons.person_outline,
+                                    textInputAction: TextInputAction.next,
+                                    onChanged: (_) => _touch('name'),
+                                  ),
+                                  const SizedBox(height: VxSpacing.md),
+                                ],
+                                VxTextField(
+                                  label: 'Email',
+                                  controller: _emailController,
+                                  error: _error('email'),
+                                  hint: 'you@example.com',
+                                  keyboardType: TextInputType.emailAddress,
+                                  prefixIcon: Icons.mail_outline,
+                                  textInputAction: TextInputAction.next,
+                                  onChanged: (_) => _touch('email'),
+                                ),
+                                const SizedBox(height: VxSpacing.md),
+                                VxTextField(
+                                  label: 'Password',
+                                  controller: _passwordController,
+                                  error: _error('password'),
+                                  hint: 'At least 8 characters',
+                                  obscureText: _obscure,
+                                  prefixIcon: Icons.lock_outline,
+                                  textInputAction: TextInputAction.done,
+                                  onChanged: (_) => _touch('password'),
+                                  onSubmitted: _submit,
+                                ),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    onPressed: () =>
+                                        setState(() => _obscure = !_obscure),
+                                    icon: Icon(
+                                      _obscure
+                                          ? Icons.visibility
+                                          : Icons.visibility_off,
+                                      size: 16,
+                                    ),
+                                    label: Text(_obscure
+                                        ? 'Show password'
+                                        : 'Hide password'),
+                                  ),
+                                ),
+                                if (_submitError != null) ...[
+                                  const SizedBox(height: VxSpacing.xs),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.error_outline,
+                                          size: 16, color: VxTokens.negative(context)),
+                                      const SizedBox(width: VxSpacing.xs),
+                                      Expanded(
+                                        child: Text(
+                                          _submitError!,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: VxTokens.negative(context),
+                                              ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: VxSpacing.sm),
+                                ],
+                                VxPrimaryButton(
+                                  label: widget.isRegister
+                                      ? 'Create account'
+                                      : 'Sign in',
+                                  onPressed: _loading ? null : _submit,
+                                  icon: widget.isRegister
+                                      ? Icons.person_add_outlined
+                                      : Icons.login,
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (!widget.isRegister) ...[
+                            const SizedBox(height: VxSpacing.md),
+                            VxTonalCard(
+                              color: scheme.primaryContainer,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(Icons.auto_awesome,
+                                          color: VxTokens.primary(context), size: 18),
+                                      const SizedBox(width: VxSpacing.sm),
+                                      Text('Demo account',
+                                          style: VxType.cardTitle(context)),
+                                    ],
+                                  ),
+                                  const SizedBox(height: VxSpacing.xs),
+                                  Text(
+                                    'demo@venturex.app / Demo1234',
+                                    style: VxType.caption(
+                                      context,
+                                      color: VxTokens.muted(context),
+                                    ),
+                                  ),
+                                  const SizedBox(height: VxSpacing.sm),
+                                  OutlinedButton.icon(
+                                    onPressed: _fillDemo,
+                                    icon: const Icon(Icons.auto_fix_high, size: 18),
+                                    label: const Text('Use demo account'),
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(VxTokens.hitTarget),
+                                      side: BorderSide(color: VxTokens.primary(context)),
+                                      foregroundColor: VxTokens.primary(context),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(VxRadius.md),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: VxSpacing.sm),
-                              OutlinedButton.icon(
-                                onPressed: _fillDemo,
-                                icon: const Icon(Icons.auto_fix_high, size: 18),
-                                label: const Text('Use demo account'),
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(44),
-                                  side: const BorderSide(color: VxColors.primary),
-                                  foregroundColor: VxColors.primary,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14)),
+                            ),
+                          ],
+                          const SizedBox(height: VxSpacing.md),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                widget.isRegister
+                                    ? 'Already have an account?'
+                                    : 'New to VentureX?',
+                                style: VxType.caption(
+                                  context,
+                                  color: VxTokens.muted(context),
                                 ),
                               ),
+                              TextButton(
+                                onPressed: () => context.go(widget.isRegister
+                                    ? VxRoutes.login
+                                    : VxRoutes.register),
+                                child: Text(widget.isRegister
+                                    ? 'Sign in'
+                                    : 'Create account'),
+                              ),
                             ],
-                          ),
-                        ),
-                      const SizedBox(height: VxSpacing.md),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            widget.isRegister
-                                ? 'Already have an account?'
-                                : 'New to VentureX?',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: VxColors.muted),
-                          ),
-                          TextButton(
-                            onPressed: () => context.go(widget.isRegister
-                                ? VxRoutes.login
-                                : VxRoutes.register),
-                            child: Text(
-                              widget.isRegister ? 'Sign in' : 'Create account',
-                            ),
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),

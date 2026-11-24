@@ -116,14 +116,16 @@ Validation: `flutter analyze --no-pub` clean; `flutter test --no-pub` 91/91; `fl
 
 **Commit message:** `design: premium adaptive design system and screen redesign`
 
-- [ ] Create `lib/core/designsystem/` with tokens, typography, shapes, motion and reusable components.
-- [ ] Bundle a better font if obtainable offline-licensed; otherwise tune the default type scale.
-- [ ] Polished light **and** dark themes; dynamic color toggle in Profile.
-- [ ] Components: gradient hero, tonal/glassy cards, animated Canvas gauge, radar chart, aspect heatmap, sparklines, animated counters, aspect chips, rating bars, sentiment pills, shimmer loaders, illustrated empty/error states, filter bottom sheets, swipe-to-delete with undo, pull-to-refresh.
-- [ ] Motion: container transitions, animated tabs, verdict reveal with haptics, staggered entrances, evaluator progress.
-- [ ] 3-page animated onboarding shown once, then login; animated splash.
-- [ ] Redesign Login/Register, Home, Companies, Company detail, Add/Edit review, Evaluator wizard, Result, History/Compare, Profile/Settings.
-- [ ] Accessibility: 48dp targets, content descriptions, TalkBack ordering, 200% font scaling.
+- [x] Create `lib/core/designsystem/` with tokens, typography, shapes, motion and reusable components.
+- [x] Bundle a better font if obtainable offline-licensed; otherwise tune the default type scale. No suitable offline-licensed asset is present, so the Roboto/platform fallback scale was tuned and respects 200% text scaling.
+- [x] Polished light **and** dark themes; dynamic color toggle in Profile.
+- [x] Components: gradient hero, tonal/glassy cards, animated Canvas gauge, radar chart, aspect heatmap, sparklines, animated counters, aspect chips, rating bars, sentiment pills, shimmer loaders, illustrated empty/error states, filter bottom sheets, swipe-to-delete with undo, pull-to-refresh.
+- [x] Motion: container transitions, animated tabs, verdict reveal with haptics, staggered entrances, evaluator progress. All animations are finite so widget tests settle deterministically.
+- [x] 3-page animated onboarding shown once, then login; animated splash.
+- [x] Redesign Login/Register, Home, Companies, Company detail, Add/Edit review, Evaluator wizard, Result, History/Compare, Profile/Settings.
+- [x] Accessibility: 48dp targets, content descriptions, TalkBack ordering, 200% font scaling.
+
+Validation: `flutter analyze --no-pub` clean; `flutter test --no-pub` 94/94; `flutter build apk --debug --no-pub` and `gradlew assembleDebug` successful. Design notes are in `docs/UI_DESIGN.md` and the local capture checklist is in `docs/screenshots/README.md`.
 
 ---
 

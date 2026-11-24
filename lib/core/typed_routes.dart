@@ -8,6 +8,7 @@ import 'package:venturex/ui/screens/company_detail.dart';
 import 'package:venturex/ui/screens/dashboard.dart';
 import 'package:venturex/ui/screens/evaluate.dart';
 import 'package:venturex/ui/screens/history.dart';
+import 'package:venturex/ui/screens/onboarding.dart';
 import 'package:venturex/ui/screens/profile.dart';
 import 'package:venturex/ui/screens/review_editor.dart';
 import 'package:venturex/ui/screens/result.dart';
@@ -32,6 +33,16 @@ final class VxSplashRoute extends VxTypedRoute {
   String get path => VxSplashRoute.routePath;
   @override
   Widget build(GoRouterState state) => const SplashScreen();
+}
+
+/// First-run story, shown once before the login screen.
+final class VxOnboardingRoute extends VxTypedRoute {
+  const VxOnboardingRoute();
+  static const String routePath = '/onboarding';
+  @override
+  String get path => VxOnboardingRoute.routePath;
+  @override
+  Widget build(GoRouterState state) => const OnboardingScreen();
 }
 
 final class VxLoginRoute extends VxTypedRoute {

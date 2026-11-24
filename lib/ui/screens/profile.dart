@@ -3,9 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:venturex/core/biometric_service.dart';
+import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/core/settings_store.dart';
-import 'package:venturex/core/theme.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/evaluation_state.dart';
@@ -91,70 +91,68 @@ class ProfileScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(VxSpacing.md),
       children: [
-        GradientCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        VxHero(
+          eyebrow: 'FOUNDER WORKSPACE',
+          title: user.displayName,
+          subtitle: user.email,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const BrandMark(size: 44),
-                  ),
-                  const SizedBox(width: VxSpacing.md),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('VentureX',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
-                              ?.copyWith(color: Colors.white)),
-                      Text('FOUNDER WORKSPACE',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.75),
-                              )),
-                    ],
-                  ),
-                ],
+              const BrandMark(size: 44),
+              const SizedBox(width: VxSpacing.sm),
+              const VxSentimentPill(
+                label: 'FOUNDER ACCOUNT',
+                icon: Icons.verified_outlined,
+                color: Colors.white,
               ),
-              const SizedBox(height: VxSpacing.lg),
+              const Spacer(),
               Text('Signed in as',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.75),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.78),
                       )),
-              Text(user.displayName,
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(color: Colors.white)),
-              const SizedBox(height: 3),
-              Text(user.email,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.9),
-                      )),
-              const SizedBox(height: VxSpacing.md),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(50),
+            ],
+          ),
+        ),
+        const SizedBox(height: VxSpacing.md),
+        LayoutBuilder(
+          builder: (context, constraints) => Wrap(
+            spacing: VxSpacing.md,
+            runSpacing: VxSpacing.md,
+            children: [
+              SizedBox(
+                width: constraints.maxWidth >= 720
+                    ? (constraints.maxWidth - VxSpacing.md * 2) / 3
+                    : constraints.maxWidth,
+                child: VxMetricTile(
+                  value: '${app.companies.length}',
+                  label: 'Companies',
+                  icon: Icons.business_outlined,
                 ),
-                child: Text('Founder account',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        )),
+              ),
+              SizedBox(
+                width: constraints.maxWidth >= 720
+                    ? (constraints.maxWidth - VxSpacing.md * 2) / 3
+                    : constraints.maxWidth,
+                child: VxMetricTile(
+                  value: '${app.reviews.length}',
+                  label: 'Reviews',
+                  icon: Icons.rate_review_outlined,
+                ),
+              ),
+              SizedBox(
+                width: constraints.maxWidth >= 720
+                    ? (constraints.maxWidth - VxSpacing.md * 2) / 3
+                    : constraints.maxWidth,
+                child: VxMetricTile(
+                  value: '${app.evaluations.length}',
+                  label: 'Evaluations',
+                  icon: Icons.analytics_outlined,
+                ),
               ),
             ],
           ),
         ),
         const SizedBox(height: VxSpacing.md),
-        SectionCard(
+        VxTonalCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -201,7 +199,7 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: VxSpacing.md),
-        SectionCard(
+        VxTonalCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -249,7 +247,7 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: VxSpacing.md),
-        SectionCard(
+        VxTonalCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -268,20 +266,18 @@ class ProfileScreen extends StatelessWidget {
                 onChanged: (value) => app.setDemoMode(value),
               ),
               const Divider(height: VxSpacing.lg),
-              SectionHeading(
+              VxSectionHeader(
                   title: 'Appearance & privacy',
                   subtitle: 'Preferences are stored only on this device'),
               const SizedBox(height: VxSpacing.sm),
-              DropdownButtonFormField<VxThemeMode>(
-                initialValue: settings.themeMode.value,
-                decoration: const InputDecoration(labelText: 'Theme'),
-                items: const [
-                  DropdownMenuItem(value: VxThemeMode.system, child: Text('System')),
-                  DropdownMenuItem(value: VxThemeMode.light, child: Text('Light')),
-                  DropdownMenuItem(value: VxThemeMode.dark, child: Text('Dark')),
-                ],
-                onChanged: (value) {
-                  if (value != null) settings.setThemeMode(value);
+              VxSegmented<VxThemeMode>(
+                values: VxThemeMode.values,
+                selected: settings.themeMode.value,
+                onChanged: settings.setThemeMode,
+                labelBuilder: (mode) => switch (mode) {
+                  VxThemeMode.system => 'System',
+                  VxThemeMode.light => 'Light',
+                  VxThemeMode.dark => 'Dark',
                 },
               ),
               SwitchListTile(
@@ -307,7 +303,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
               const Divider(height: VxSpacing.lg),
-              SectionHeading(
+              VxSectionHeader(
                   title: 'How it works',
                   subtitle: 'Four steps to an explainable verdict'),
               const SizedBox(height: VxSpacing.md),

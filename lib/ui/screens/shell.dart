@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
-import 'package:venturex/core/theme.dart';
 import 'package:venturex/state/app_state.dart';
+import 'package:venturex/ui/widgets/design.dart';
 
 /// Adaptive app shell: bottom navigation on phones, a persistent rail plus a
 /// contextual pane on tablets/desktops. [PopScope] gives predictive-back a
@@ -62,29 +63,54 @@ class MainShell extends StatelessWidget {
       child: Scaffold(
         body: wide
             ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  NavigationRail(
-                    selectedIndex: index > 4 ? 0 : index,
-                    onDestinationSelected: (selected) {
-                      if (selected != index) context.go(_routes[selected]);
-                    },
-                    labelType: NavigationRailLabelType.all,
-                    leading: const Padding(
-                      padding: EdgeInsets.only(bottom: VxSpacing.lg),
-                      child: Icon(Icons.auto_awesome, color: VxColors.primary, size: 30),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      border: Border(
+                        right: BorderSide(
+                          color: VxTokens.outline(context),
+                        ),
+                      ),
                     ),
-                    destinations: const [
-                      NavigationRailDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard), label: Text('Home')),
-                      NavigationRailDestination(icon: Icon(Icons.business_outlined), selectedIcon: Icon(Icons.business), label: Text('Companies')),
-                      NavigationRailDestination(icon: Icon(Icons.lightbulb_outline), selectedIcon: Icon(Icons.lightbulb), label: Text('Evaluate')),
-                      NavigationRailDestination(icon: Icon(Icons.history), label: Text('History')),
-                      NavigationRailDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: Text('Profile')),
-                    ],
+                    child: NavigationRail(
+                      selectedIndex: index > 4 ? 0 : index,
+                      onDestinationSelected: (selected) {
+                        if (selected != index) context.go(_routes[selected]);
+                      },
+                      labelType: NavigationRailLabelType.all,
+                      minWidth: 96,
+                      extended: false,
+                      leading: Padding(
+                        padding: const EdgeInsets.only(
+                          top: VxSpacing.lg,
+                          bottom: VxSpacing.lg,
+                        ),
+                        child: BrandMark(size: 42),
+                      ),
+                      destinations: const [
+                        NavigationRailDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard), label: Text('Home')),
+                        NavigationRailDestination(icon: Icon(Icons.business_outlined), selectedIcon: Icon(Icons.business), label: Text('Companies')),
+                        NavigationRailDestination(icon: Icon(Icons.lightbulb_outline), selectedIcon: Icon(Icons.lightbulb), label: Text('Evaluate')),
+                        NavigationRailDestination(icon: Icon(Icons.history), label: Text('History')),
+                        NavigationRailDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: Text('Profile')),
+                      ],
+                    ),
                   ),
-                  const VerticalDivider(width: 1),
-                  Expanded(child: child),
-                  const SizedBox(width: 16),
-                  SizedBox(width: 260, child: _ContextPane(location: location)),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: VxTokens.maxContentWidth,
+                        ),
+                        child: child,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: VxSpacing.md),
+                  SizedBox(width: 272, child: _ContextPane(location: location)),
                 ],
               )
             : child,
@@ -112,19 +138,45 @@ class _ContextPane extends StatelessWidget {
     final app = context.watch<AppState>();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: VxSpacing.lg),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(VxSpacing.md),
+      child: SingleChildScrollView(
+        child: VxTonalCard(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Workspace', style: Theme.of(context).textTheme.titleMedium),
+              VxSectionHeader(
+                title: 'Workspace',
+                subtitle: 'Local evidence at a glance',
+                icon: Icons.space_dashboard_outlined,
+              ),
               const SizedBox(height: VxSpacing.md),
-              _stat(context, 'Companies', '${app.companies.length}'),
-              _stat(context, 'Reviews', '${app.reviews.length}'),
-              _stat(context, 'Evaluations', '${app.evaluations.length}'),
+              VxMetricTile(
+                value: '${app.companies.length}',
+                label: 'Companies',
+                icon: Icons.business_outlined,
+                color: VxColors.primary,
+              ),
+              const SizedBox(height: VxSpacing.sm),
+              VxMetricTile(
+                value: '${app.reviews.length}',
+                label: 'Reviews',
+                icon: Icons.rate_review_outlined,
+                color: VxColors.tertiary,
+              ),
+              const SizedBox(height: VxSpacing.sm),
+              VxMetricTile(
+                value: '${app.evaluations.length}',
+                label: 'Evaluations',
+                icon: Icons.analytics_outlined,
+                color: VxColors.secondary,
+              ),
               const Divider(height: VxSpacing.lg),
+              VxSentimentPill(
+                label: '100% ON-DEVICE',
+                icon: Icons.lock_outline,
+                color: VxColors.positive,
+              ),
+              const SizedBox(height: VxSpacing.sm),
               Text(
                 'Every score is computed on this device from local reviews. '
                 'No account data leaves the phone.',
@@ -136,15 +188,4 @@ class _ContextPane extends StatelessWidget {
       ),
     );
   }
-
-  Widget _stat(BuildContext context, String label, String value) => Padding(
-        padding: const EdgeInsets.only(bottom: VxSpacing.sm),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label, style: Theme.of(context).textTheme.bodyMedium),
-            Text(value, style: Theme.of(context).textTheme.titleSmall),
-          ],
-        ),
-      );
 }

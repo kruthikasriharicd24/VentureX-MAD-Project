@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import 'package:venturex/core/theme.dart';
+import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/logic/aspects.dart';
 import 'package:venturex/logic/sentiment.dart';
@@ -104,36 +104,27 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
       body: ListView(
         padding: const EdgeInsets.all(VxSpacing.md),
         children: [
-          SectionCard(
-            color: VxColors.brandSoft,
+          VxHero(
+            eyebrow: 'LOCAL REVIEW',
+            title: company.isEmpty ? 'Company' : company.first.name,
+            subtitle: 'Your feedback stays on this device.',
             child: Row(
               children: [
                 CompanyAvatar(
                   name: company.isEmpty ? 'Company' : company.first.name,
                   category: company.isEmpty ? 'SaaS' : company.first.category,
                 ),
-                const SizedBox(width: VxSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        company.isEmpty ? 'Company' : company.first.name,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      Text('Your feedback stays on this device.',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: VxColors.muted)),
-                    ],
-                  ),
+                const SizedBox(width: VxSpacing.sm),
+                const VxSentimentPill(
+                  label: 'ON-DEVICE',
+                  icon: Icons.lock_outline,
+                  color: Colors.white,
                 ),
               ],
             ),
           ),
           const SizedBox(height: VxSpacing.md),
-          SectionCard(
+          VxTonalCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -162,7 +153,7 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
             ),
           ),
           const SizedBox(height: VxSpacing.md),
-          SectionCard(
+          VxTonalCard(
             child: Column(
               children: [
                 VxTextField(
@@ -193,16 +184,16 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
               const SizedBox(width: 6),
               Text('Live sentiment: ',
                   style: Theme.of(context).textTheme.bodySmall),
-              SentimentBadge(
+              VxSentimentPill(
                   label: SentimentScorer.label(liveScore), score: liveScore),
             ],
           ),
           const SizedBox(height: VxSpacing.md),
-          SectionCard(
+          VxTonalCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeading(
+                VxSectionHeader(
                   title: 'Mentioned aspects',
                   subtitle: 'Optional — helps the evaluator explain its verdict',
                 ),
@@ -223,7 +214,8 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
                               : VxColors.muted,
                         ),
                         selectedColor: VxColors.primary,
-                        backgroundColor: Colors.white,
+                        backgroundColor:
+                            Theme.of(context).colorScheme.surfaceContainerHighest,
                         showCheckmark: false,
                       ),
                   ],

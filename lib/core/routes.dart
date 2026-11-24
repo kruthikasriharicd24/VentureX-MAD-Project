@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/core/typed_routes.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/screens/shell.dart';
@@ -11,6 +12,7 @@ class VxRoutes {
   VxRoutes._();
 
   static const String splash = VxSplashRoute.routePath;
+  static const String onboarding = VxOnboardingRoute.routePath;
   static const String login = VxLoginRoute.routePath;
   static const String register = VxRegisterRoute.routePath;
   static const String home = VxHomeRoute.routePath;
@@ -37,7 +39,7 @@ class VxRoutes {
   ];
 }
 
-GoRouter buildRouter(AppState app) {
+GoRouter buildRouter(AppState app, {SettingsStore? settings}) {
   return GoRouter(
     initialLocation: VxRoutes.splash,
     refreshListenable: app,
@@ -48,8 +50,12 @@ GoRouter buildRouter(AppState app) {
       if (location == VxRoutes.splash) return null;
       final isAuthPage =
           location == VxRoutes.login || location == VxRoutes.register;
-      if (!app.isSignedIn && !isAuthPage) return VxRoutes.login;
-      if (app.isSignedIn && isAuthPage) return VxRoutes.home;
+      final isOnboarding = location == VxRoutes.onboarding;
+      if (isOnboarding && settings?.onboardingComplete.value == true) {
+        return app.isSignedIn ? VxRoutes.home : VxRoutes.login;
+      }
+      if (!app.isSignedIn && !isAuthPage && !isOnboarding) return VxRoutes.login;
+      if (app.isSignedIn && (isAuthPage || isOnboarding)) return VxRoutes.home;
       return null;
     },
     errorBuilder: (context, state) => Scaffold(
@@ -72,6 +78,10 @@ GoRouter buildRouter(AppState app) {
       GoRoute(
         path: VxSplashRoute.routePath,
         builder: (context, state) => const VxSplashRoute().build(state),
+      ),
+      GoRoute(
+        path: VxOnboardingRoute.routePath,
+        builder: (context, state) => const VxOnboardingRoute().build(state),
       ),
       GoRoute(
         path: VxLoginRoute.routePath,

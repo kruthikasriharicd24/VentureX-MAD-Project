@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'package:venturex/core/theme.dart';
+import 'package:venturex/core/designsystem/components.dart';
 
 /// Reusable branded widgets — the Flutter counterpart of the Compose design system.
 
@@ -19,13 +19,7 @@ class BrandMark extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: VxColors.brandGradient,
         borderRadius: BorderRadius.circular(size * 0.32),
-        boxShadow: [
-          BoxShadow(
-            color: VxColors.primary.withValues(alpha: 0.28),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: VxElevation.tinted(VxColors.primary),
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -70,13 +64,15 @@ class GradientCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sheen = Theme.of(context).colorScheme.onPrimary;
     return Container(
       width: double.infinity,
       margin: margin,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         gradient: brush,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: VxRadius.xlAll,
+        boxShadow: VxElevation.soft,
       ),
       child: Stack(
         children: [
@@ -87,7 +83,7 @@ class GradientCard extends StatelessWidget {
               width: 190,
               height: 190,
               decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.10),
+                  color: sheen.withValues(alpha: 0.10),
                   shape: BoxShape.circle),
             ),
           ),
@@ -98,7 +94,7 @@ class GradientCard extends StatelessWidget {
               width: 210,
               height: 210,
               decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.07),
+                  color: sheen.withValues(alpha: 0.07),
                   shape: BoxShape.circle),
             ),
           ),
@@ -125,21 +121,14 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = Container(
+    return SizedBox(
       width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: color ?? Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.10)),
+      child: VxTonalCard(
+        padding: padding,
+        onTap: onTap,
+        color: color,
+        child: child,
       ),
-      child: child,
-    );
-    if (onTap == null) return card;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(borderRadius: BorderRadius.circular(20), onTap: onTap, child: card),
     );
   }
 }
@@ -164,45 +153,45 @@ class VxGradientButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      height: height,
-      decoration: BoxDecoration(
-        gradient: enabled
-            ? brush
-            : const LinearGradient(colors: [Color(0xFFCBD5E1), Color(0xFF94A3B8)]),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: enabled
-            ? [
-                BoxShadow(
-                  color: VxColors.primary.withValues(alpha: 0.22),
-                  blurRadius: 14,
-                  offset: const Offset(0, 6),
-                )
-              ]
-            : null,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: enabled ? onPressed : null,
-          child: Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, color: Colors.white, size: 20),
-                  const SizedBox(width: 10),
+    final radius = VxRadius.mdAll;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Container(
+        width: double.infinity,
+        height: math.max(height, VxTokens.hitTarget),
+        decoration: BoxDecoration(
+          gradient: enabled
+              ? brush
+              : LinearGradient(colors: [
+                  VxTokens.surfaceTonal(context),
+                  VxTokens.surface(context),
+                ]),
+          borderRadius: radius,
+          boxShadow: enabled ? VxElevation.tinted(VxColors.primary) : null,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: enabled ? onPressed : null,
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, color: Colors.white, size: 20),
+                    const SizedBox(width: 10),
+                  ],
+                  Text(
+                    label,
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelLarge
+                        ?.copyWith(color: Colors.white, fontSize: 15),
+                  ),
                 ],
-                Text(
-                  label,
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelLarge
-                      ?.copyWith(color: Colors.white, fontSize: 15),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -245,6 +234,11 @@ class VxTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fillColor = enabled
+        ? theme.inputDecorationTheme.fillColor ?? VxTokens.surfaceTonal(context)
+        : VxTokens.surfaceTonal(context).withValues(alpha: 0.62);
+    final outline = BorderSide(color: VxTokens.outline(context));
     return TextField(
       controller: controller,
       onChanged: onChanged,
@@ -260,30 +254,28 @@ class VxTextField extends StatelessWidget {
         errorText: error,
         prefixIcon: prefixIcon == null ? null : Icon(prefixIcon, size: 20),
         filled: true,
-        fillColor: enabled ? Colors.white : const Color(0xFFF1F5F9),
+        fillColor: fillColor,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-              color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.35)),
+          borderRadius: VxRadius.smAll,
+          borderSide: outline,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-              color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.35)),
+          borderRadius: VxRadius.smAll,
+          borderSide: outline,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: VxColors.primary, width: 2),
+          borderRadius: VxRadius.smAll,
+          borderSide: BorderSide(color: VxTokens.primary(context), width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: VxColors.negative),
+          borderRadius: VxRadius.smAll,
+          borderSide: BorderSide(color: VxTokens.negative(context)),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: VxColors.negative, width: 2),
+          borderRadius: VxRadius.smAll,
+          borderSide: BorderSide(color: VxTokens.negative(context), width: 2),
         ),
       ),
       maxLength: maxLength,
@@ -291,7 +283,7 @@ class VxTextField extends StatelessWidget {
           ? null
           : (context, {required currentLength, required maxLength, required isFocused}) =>
               Padding(
-                padding: const EdgeInsets.only(top: 2),
+                padding: const EdgeInsets.only(top: VxTokens.space3xs),
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: Text(
@@ -299,7 +291,7 @@ class VxTextField extends StatelessWidget {
                     style: Theme.of(context)
                         .textTheme
                         .labelSmall
-                        ?.copyWith(color: VxColors.muted),
+                        ?.copyWith(color: VxTokens.muted(context)),
                   ),
                 ),
               ),
@@ -316,10 +308,14 @@ class CategoryPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = VxColors.categoryColor(category);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: VxTokens.spaceSm + 2,
+        vertical: VxTokens.space2xs,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(50),
+        borderRadius: BorderRadius.circular(VxRadius.pill),
+        border: Border.all(color: color.withValues(alpha: 0.20)),
       ),
       child: Text(
         category,
@@ -340,28 +336,7 @@ class SentimentBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = VxColors.sentimentColor(score);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(50),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-              width: 6, height: 6,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          Text(label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w700,
-                  )),
-        ],
-      ),
-    );
+    return VxSentimentPill(label: label, score: score);
   }
 }
 
@@ -373,18 +348,25 @@ class VerdictPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(50),
-      ),
-      child: Text(
-        label.toUpperCase(),
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w800,
-            ),
+    return Semantics(
+      label: label,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: VxTokens.spaceMd - 2,
+          vertical: VxTokens.spaceSm - 2,
+        ),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(VxRadius.pill),
+          border: Border.all(color: color.withValues(alpha: 0.22)),
+        ),
+        child: Text(
+          label.toUpperCase(),
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w800,
+              ),
+        ),
       ),
     );
   }
@@ -398,17 +380,22 @@ class RankBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 30,
-      height: 30,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14), shape: BoxShape.circle),
-      alignment: Alignment.center,
-      child: Text('$rank',
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w800,
-              )),
+    return Semantics(
+      label: 'Rank $rank',
+      child: Container(
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          shape: BoxShape.circle,
+        ),
+        alignment: Alignment.center,
+        child: Text('$rank',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w800,
+                )),
+      ),
     );
   }
 }
@@ -430,20 +417,23 @@ class CompanyAvatar extends StatelessWidget {
     final initials = name.trim().split(RegExp(r'\s+')).take(2)
         .map((word) => word.isEmpty ? '' : word[0].toUpperCase()).join();
     final color = VxColors.categoryColor(category);
-    return Container(
-      width: diameter,
-      height: diameter,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.5)]),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        initials.isEmpty ? '?' : initials,
-        style: TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w800,
-          fontSize: diameter * 0.36,
+    return Semantics(
+      label: name,
+      child: Container(
+        width: diameter,
+        height: diameter,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.5)]),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          initials.isEmpty ? '?' : initials,
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
+            fontSize: diameter * 0.36,
+          ),
         ),
       ),
     );
@@ -475,17 +465,17 @@ class StatCard extends StatelessWidget {
             height: 38,
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: VxRadius.smAll,
             ),
             child: Icon(icon, color: color, size: 20),
           ),
-          const SizedBox(height: VxSpacing.sm),
+          const SizedBox(height: VxTokens.spaceSm),
           Text(value, style: Theme.of(context).textTheme.headlineSmall),
           Text(label,
               style: Theme.of(context)
                   .textTheme
                   .labelSmall
-                  ?.copyWith(color: VxColors.muted)),
+                  ?.copyWith(color: VxTokens.muted(context))),
         ],
       ),
     );
@@ -508,25 +498,11 @@ class SectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-              if (subtitle != null)
-                Text(subtitle!,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: VxColors.muted)),
-            ],
-          ),
-        ),
-        if (actionLabel != null && onAction != null)
-          TextButton(onPressed: onAction, child: Text(actionLabel!)),
-      ],
+    return VxSectionHeader(
+      title: title,
+      subtitle: subtitle,
+      actionLabel: actionLabel,
+      onAction: onAction,
     );
   }
 }
@@ -545,46 +521,37 @@ class ScoreBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final displayed = value.toInt();
+    if (label.isNotEmpty) {
+      return VxScoreBar(
+        label: label,
+        value: displayed.toDouble(),
+        color: color,
+      );
+    }
     final fraction = value.clamp(0.0, 100.0) / 100.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (label.isNotEmpty)
-          Row(
-            children: [
-              Expanded(
-                  child: Text(label,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: VxColors.muted))),
-              Text('${value.toInt()}',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.w800,
-                      )),
-            ],
-          ),
-        const SizedBox(height: 6),
-        Container(
-          height: 9,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(50),
-          ),
-          child: FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: fraction,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [
-                  color.withValues(alpha: 0.65),
-                  color,
-                ]),
-                borderRadius: BorderRadius.circular(50),
+    return Semantics(
+      label: '$displayed of 100',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(VxRadius.pill),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: fraction.toDouble()),
+              duration: VxMotion.slow,
+              curve: VxMotion.standard,
+              builder: (context, animated, _) => LinearProgressIndicator(
+                value: animated,
+                minHeight: 8,
+                backgroundColor: color.withValues(alpha: 0.10),
+                valueColor: AlwaysStoppedAnimation<Color>(color),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -597,20 +564,7 @@ class RatingBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(5, (index) {
-        final filled = index < rating.round();
-        return Padding(
-          padding: const EdgeInsets.only(right: 2),
-          child: Icon(
-            filled ? Icons.star : Icons.star_border,
-            color: filled ? VxColors.star : Colors.grey.shade400,
-            size: size,
-          ),
-        );
-      }),
-    );
+    return VxRatingBar(rating: rating, size: size);
   }
 }
 
@@ -621,51 +575,63 @@ class AnimatedScoreGauge extends StatelessWidget {
     required this.label,
     required this.color,
     this.diameter = 196,
+    this.haptics = true,
   });
 
   final double score;
   final String label;
   final Color color;
   final double diameter;
+  final bool haptics;
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: score.clamp(0, 100)),
-      duration: const Duration(milliseconds: 1300),
-      curve: Curves.easeOutCubic,
-      builder: (context, animated, _) {
-        return SizedBox(
-          width: diameter,
-          height: diameter,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              CustomPaint(
-                size: Size.square(diameter),
-                painter: _GaugePainter(animated, color),
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
+    return Semantics(
+      label: '$score out of 100. $label',
+      child: VxVerdictReveal(
+        verdict: label,
+        haptics: haptics,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(
+            begin: 0,
+            end: score.clamp(0.0, 100.0).toDouble(),
+          ),
+          duration: const Duration(milliseconds: 1300),
+          curve: VxMotion.standard,
+          builder: (context, animated, _) {
+            return SizedBox(
+              width: diameter,
+              height: diameter,
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
-                  Text('${animated.toInt()}',
-                      style: Theme.of(context)
-                          .textTheme
-                          .displayMedium
-                          ?.copyWith(color: color)),
-                  Text('/ 100',
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelSmall
-                          ?.copyWith(color: VxColors.muted)),
-                  const SizedBox(height: 6),
-                  VerdictPill(label: label, color: color),
+                  CustomPaint(
+                    size: Size.square(diameter),
+                    painter: _GaugePainter(animated, color),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('${animated.toInt()}',
+                          style: Theme.of(context)
+                              .textTheme
+                              .displayMedium
+                              ?.copyWith(color: color)),
+                      Text('/ 100',
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelSmall
+                              ?.copyWith(color: VxTokens.muted(context))),
+                      const SizedBox(height: 6),
+                      VerdictPill(label: label, color: color),
+                    ],
+                  ),
                 ],
               ),
-            ],
-          ),
-        );
-      },
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -724,20 +690,25 @@ class LoadingState extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(VxSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CircularProgressIndicator(color: VxColors.primary),
-              const SizedBox(height: VxSpacing.md),
-              Text(message,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: VxColors.muted)),
-            ],
+  Widget build(BuildContext context) => Semantics(
+        label: message,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(VxTokens.spaceXl),
+            child: VxEnter(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(color: VxTokens.primary(context)),
+                  const SizedBox(height: VxTokens.spaceMd),
+                  Text(message,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: VxTokens.muted(context))),
+                ],
+              ),
+            ),
           ),
         ),
       );
@@ -750,25 +721,8 @@ class ErrorState extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(VxSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, color: VxColors.negative, size: 40),
-              const SizedBox(height: VxSpacing.md),
-              Text(message,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium),
-              if (onRetry != null) ...[
-                const SizedBox(height: VxSpacing.md),
-                OutlinedButton(onPressed: onRetry, child: const Text('Retry')),
-              ],
-            ],
-          ),
-        ),
-      );
+  Widget build(BuildContext context) =>
+      VxErrorState(message: message, onRetry: onRetry);
 }
 
 class EmptyState extends StatelessWidget {
@@ -788,36 +742,11 @@ class EmptyState extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(VxSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: VxColors.primary.withValues(alpha: 0.10),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: VxColors.primary, size: 30),
-              ),
-              const SizedBox(height: VxSpacing.md),
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: VxSpacing.xs),
-              Text(message,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: VxColors.muted)),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(height: VxSpacing.lg),
-                VxGradientButton(label: actionLabel!, onPressed: onAction!),
-              ],
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => VxEmptyState(
+        title: title,
+        message: message,
+        icon: icon,
+        actionLabel: actionLabel,
+        onAction: onAction,
       );
 }

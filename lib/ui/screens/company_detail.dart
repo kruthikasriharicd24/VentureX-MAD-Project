@@ -3,8 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
-import 'package:venturex/core/theme.dart';
+import 'package:venturex/data/models.dart';
 import 'package:venturex/logic/aspects.dart';
 import 'package:venturex/logic/sentiment.dart';
 import 'package:venturex/state/app_state.dart';
@@ -26,7 +27,7 @@ class CompanyDetailScreen extends StatelessWidget {
     if (summary == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Company')),
-        body: const ErrorState(message: 'This company no longer exists.'),
+        body: const VxErrorState(message: 'This company no longer exists.'),
       );
     }
 
@@ -37,293 +38,69 @@ class CompanyDetailScreen extends StatelessWidget {
         .toList();
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: 208,
-            pinned: true,
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: const BoxDecoration(gradient: VxColors.coolGradient),
-                padding: const EdgeInsets.fromLTRB(VxSpacing.md, 72, VxSpacing.md, VxSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
+      body: VxRefreshable(
+        onRefresh: app.repository.refresh,
+        child: CustomScrollView(
+          slivers: [
+            SliverAppBar(
+              expandedHeight: 270,
+              pinned: true,
+              flexibleSpace: FlexibleSpaceBar(
+                collapseMode: CollapseMode.pin,
+                background: Container(
+                  decoration: const BoxDecoration(
+                      gradient: VxColors.coolGradient),
+                  padding: const EdgeInsets.fromLTRB(
+                      VxTokens.spaceMd, 64, VxTokens.spaceMd, VxTokens.spaceMd),
+                  child: VxHero(
+                    eyebrow: 'Company profile',
+                    title: company.name,
+                    subtitle: company.category,
+                    gradient: VxColors.coolGradient,
+                    height: 170,
+                    child: Row(
                       children: [
                         CompanyAvatar(
                           name: company.name,
                           category: company.category,
-                          diameter: 50,
+                          diameter: 38,
                         ),
-                        const SizedBox(width: VxSpacing.md),
-                        Expanded(
-                          child: Text(
-                            company.name,
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineSmall
-                                ?.copyWith(color: Colors.white),
-                          ),
+                        const SizedBox(width: VxTokens.spaceSm),
+                        VxSentimentPill(
+                          label: SentimentScorer.label(summary.sentiment),
+                          score: summary.sentiment,
                         ),
                       ],
                     ),
-                    const SizedBox(height: VxSpacing.sm),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                      child: Text(company.category,
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              )),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(VxSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SectionCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                      maxWidth: VxTokens.maxContentWidth),
+                  child: Padding(
+                    padding: const EdgeInsets.all(VxTokens.spaceMd),
+                    child: VxStagger(
                       children: [
-                        Text(company.description,
-                            style: Theme.of(context).textTheme.bodyMedium),
-                        if (company.website.isNotEmpty) ...[
-                          const SizedBox(height: VxSpacing.sm),
-                          Row(
-                            children: [
-                              const Icon(Icons.link, size: 15, color: VxColors.muted),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  company.website.replaceFirst(RegExp(r'^https?://'), ''),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(color: VxColors.primary),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                        _aboutCard(context, company.description, company.website),
+                        const SizedBox(height: VxTokens.spaceMd),
+                        _metrics(context, summary),
+                        const SizedBox(height: VxTokens.spaceMd),
+                        _sentimentCard(context, summary),
+                        const SizedBox(height: VxTokens.spaceLg),
+                        _reviews(context, app, reviews),
+                        const SizedBox(height: 88),
                       ],
                     ),
                   ),
-                  const SizedBox(height: VxSpacing.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: StatCard(
-                          label: 'Avg. rating',
-                          value: summary.reviewCount == 0
-                              ? '—'
-                              : summary.averageRating.toStringAsFixed(1),
-                          icon: Icons.star,
-                          color: VxColors.star,
-                        ),
-                      ),
-                      const SizedBox(width: VxSpacing.md),
-                      Expanded(
-                        child: StatCard(
-                          label: 'Reviews',
-                          value: '${summary.reviewCount}',
-                          icon: Icons.rate_review,
-                          color: VxColors.tertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: VxSpacing.md),
-                  SectionCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SectionHeading(
-                          title: 'Review sentiment',
-                          subtitle: 'Aggregated from local review text',
-                        ),
-                        const SizedBox(height: VxSpacing.md),
-                        Row(
-                          children: [
-                            SentimentBadge(
-                              label: SentimentScorer.label(summary.sentiment),
-                              score: summary.sentiment,
-                            ),
-                            const Spacer(),
-                            Text(
-                              '${(summary.sentiment * 100).round()}%',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: VxSpacing.md),
-                        if (summary.positiveAspects.isEmpty &&
-                            summary.negativeAspects.isEmpty)
-                          Text('No aspects detected yet.',
-                              style: Theme.of(context).textTheme.bodySmall)
-                        else ...[
-                          _AspectRow(
-                            title: 'Praised',
-                            aspects: summary.positiveAspects,
-                            color: VxColors.positive,
-                            container: VxColors.positiveContainer,
-                            icon: Icons.thumb_up_alt_outlined,
-                          ),
-                          if (summary.positiveAspects.isNotEmpty &&
-                              summary.negativeAspects.isNotEmpty)
-                            const SizedBox(height: VxSpacing.sm),
-                          _AspectRow(
-                            title: 'Complaints',
-                            aspects: summary.negativeAspects,
-                            color: VxColors.negative,
-                            container: VxColors.negativeContainer,
-                            icon: Icons.thumb_down_alt_outlined,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: VxSpacing.lg),
-                  SectionHeading(
-                    title: 'Reviews',
-                    subtitle: '${reviews.length} written by local founders',
-                  ),
-                  const SizedBox(height: VxSpacing.sm),
-                  if (reviews.isEmpty)
-                    const SectionCard(
-                      child: Padding(
-                        padding: EdgeInsets.all(VxSpacing.lg),
-                        child: Text('Be the first to review this company.'),
-                      ),
-                    )
-                  else
-                    ...reviews.map(
-                      (review) => Padding(
-                        padding: const EdgeInsets.only(bottom: VxSpacing.sm),
-                        child: SectionCard(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(review.title,
-                                        style: Theme.of(context).textTheme.titleSmall),
-                                  ),
-                                  if (review.userId == app.user?.id)
-                                    PopupMenuButton<String>(
-                                      onSelected: (value) async {
-                                        if (value == 'edit') {
-                                          context.push(VxRoutes.reviewEditor(
-                                              companyId, review.id));
-                                        } else {
-                                          final confirmed = await showDialog<bool>(
-                                                context: context,
-                                                builder: (dialogContext) => AlertDialog(
-                                                  title: const Text('Delete review?'),
-                                                  content: const Text(
-                                                      'This cannot be undone.'),
-                                                  actions: [
-                                                    TextButton(
-                                                      onPressed: () => Navigator.of(
-                                                              dialogContext)
-                                                          .pop(false),
-                                                      child: const Text('Cancel'),
-                                                    ),
-                                                    TextButton(
-                                                      onPressed: () => Navigator.of(
-                                                              dialogContext)
-                                                          .pop(true),
-                                                      child: const Text('Delete'),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ) ??
-                                              false;
-                                          if (confirmed) {
-                                            await app.deleteReview(review.id);
-                                          }
-                                        }
-                                      },
-                                      itemBuilder: (context) => const [
-                                        PopupMenuItem(
-                                            value: 'edit', child: Text('Edit')),
-                                        PopupMenuItem(
-                                            value: 'delete', child: Text('Delete')),
-                                      ],
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  RatingBar(rating: review.rating.toDouble(), size: 13),
-                                  const SizedBox(width: VxSpacing.sm),
-                                  SentimentBadge(
-                                    label: SentimentScorer.label(review.sentimentScore),
-                                    score: review.sentimentScore,
-                                  ),
-                                  const Spacer(),
-                                  Text(_date(review.createdAt),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(color: VxColors.muted)),
-                                ],
-                              ),
-                              const SizedBox(height: VxSpacing.sm),
-                              Text(review.text,
-                                  style: Theme.of(context).textTheme.bodySmall),
-                              if (review.aspectList.isNotEmpty) ...[
-                                const SizedBox(height: VxSpacing.sm),
-                                Wrap(
-                                  spacing: 6,
-                                  children: [
-                                    for (final aspect in review.aspectList)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: VxColors.brandSoft,
-                                          borderRadius: BorderRadius.circular(50),
-                                        ),
-                                        child: Text(
-                                          AspectExtractor.label(aspect),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelSmall
-                                              ?.copyWith(
-                                                color: VxColors.primary,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 88),
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(VxRoutes.reviewEditor(
@@ -335,57 +112,271 @@ class CompanyDetailScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _aboutCard(BuildContext context, String description, String website) {
+    return VxTonalCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(description, style: VxType.body(context)),
+          if (website.isNotEmpty) ...[
+            const SizedBox(height: VxTokens.spaceSm),
+            Row(
+              children: [
+                Icon(Icons.link, size: 15, color: VxTokens.muted(context)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    website.replaceFirst(RegExp(r'^https?://'), ''),
+                    style: VxType.caption(context, color: VxColors.primary),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _metrics(BuildContext context, CompanySummary summary) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gap = VxTokens.spaceMd;
+        final width = (constraints.maxWidth - gap) / 2;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            SizedBox(
+              width: width,
+              height: 144,
+              child: VxMetricTile(
+                value: summary.reviewCount == 0
+                    ? '—'
+                    : summary.averageRating.toStringAsFixed(1),
+                label: 'Avg. rating',
+                icon: Icons.star,
+                color: VxColors.star,
+              ),
+            ),
+            SizedBox(
+              width: width,
+              height: 144,
+              child: VxMetricTile(
+                value: '${summary.reviewCount}',
+                label: 'Reviews',
+                icon: Icons.rate_review,
+                color: VxColors.tertiary,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _sentimentCard(BuildContext context, CompanySummary summary) {
+    return VxTonalCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          VxSectionHeader(
+            icon: Icons.sentiment_satisfied_alt_outlined,
+            title: 'Review sentiment',
+            subtitle: 'Aggregated from local review text',
+          ),
+          const SizedBox(height: VxTokens.spaceMd),
+          Row(
+            children: [
+              VxSentimentPill(
+                label: SentimentScorer.label(summary.sentiment),
+                score: summary.sentiment,
+              ),
+              const Spacer(),
+              Text(
+                '${(summary.sentiment * 100).round()}%',
+                style: VxType.metric(context),
+              ),
+            ],
+          ),
+          const SizedBox(height: VxTokens.spaceMd),
+          if (summary.positiveAspects.isEmpty &&
+              summary.negativeAspects.isEmpty)
+            Text('No aspects detected yet.',
+                style: VxType.caption(context))
+          else ...[
+            _AspectRow(
+              title: 'Praised',
+              aspects: summary.positiveAspects,
+              value: 0.62,
+              icon: Icons.thumb_up_alt_outlined,
+            ),
+            if (summary.positiveAspects.isNotEmpty &&
+                summary.negativeAspects.isNotEmpty)
+              const SizedBox(height: VxTokens.spaceSm),
+            _AspectRow(
+              title: 'Complaints',
+              aspects: summary.negativeAspects,
+              value: -0.62,
+              icon: Icons.thumb_down_alt_outlined,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _reviews(
+    BuildContext context,
+    AppState app,
+    List<ReviewEntity> reviews,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        VxSectionHeader(
+          icon: Icons.reviews_outlined,
+          title: 'Reviews',
+          subtitle: '${reviews.length} written by local founders',
+        ),
+        const SizedBox(height: VxTokens.spaceSm),
+        if (reviews.isEmpty)
+          VxTonalCard(
+            child: VxEmptyState(
+              title: 'Be the first to review this company.',
+              message: 'Your review stays on this device and helps the whole workspace.',
+              icon: Icons.rate_review,
+            ),
+          )
+        else
+          ...reviews.map(
+            (review) => Padding(
+              padding: const EdgeInsets.only(bottom: VxTokens.spaceSm),
+              child: VxTonalCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(review.title,
+                              style: VxType.cardTitle(context)),
+                        ),
+                        if (review.userId == app.user?.id)
+                          PopupMenuButton<String>(
+                            onSelected: (value) async {
+                              if (value == 'edit') {
+                                context.push(VxRoutes.reviewEditor(
+                                    companyId, review.id));
+                              } else {
+                                final confirmed = await showDialog<bool>(
+                                      context: context,
+                                      builder: (dialogContext) => AlertDialog(
+                                        title: const Text('Delete review?'),
+                                        content: const Text(
+                                            'This cannot be undone.'),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.of(
+                                                    dialogContext)
+                                                .pop(false),
+                                            child: const Text('Cancel'),
+                                          ),
+                                          TextButton(
+                                            onPressed: () => Navigator.of(
+                                                    dialogContext)
+                                                .pop(true),
+                                            child: const Text('Delete'),
+                                          ),
+                                        ],
+                                      ),
+                                    ) ??
+                                    false;
+                                if (confirmed) {
+                                  await app.deleteReview(review.id);
+                                }
+                              }
+                            },
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(
+                                  value: 'edit', child: Text('Edit')),
+                              PopupMenuItem(
+                                  value: 'delete', child: Text('Delete')),
+                            ],
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: VxTokens.spaceXs),
+                    Wrap(
+                      spacing: VxTokens.spaceSm,
+                      runSpacing: VxTokens.spaceXs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        VxRatingBar(
+                            rating: review.rating.toDouble(), size: 13),
+                        VxSentimentPill(
+                          label: SentimentScorer.label(review.sentimentScore),
+                          score: review.sentimentScore,
+                        ),
+                        Text(_date(review.createdAt),
+                            style: VxType.caption(context,
+                                color: VxTokens.muted(context))),
+                      ],
+                    ),
+                    const SizedBox(height: VxTokens.spaceSm),
+                    Text(review.text, style: VxType.caption(context)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _AspectRow extends StatelessWidget {
   const _AspectRow({
     required this.title,
     required this.aspects,
-    required this.color,
-    required this.container,
+    required this.value,
     required this.icon,
   });
 
   final String title;
   final List<String> aspects;
-  final Color color;
-  final Color container;
+  final double value;
   final IconData icon;
 
   @override
   Widget build(BuildContext context) {
     if (aspects.isEmpty) return const SizedBox();
-    return Row(
+    final color = value >= 0 ? VxTokens.positive(context) : VxTokens.negative(context);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(
-            color: container,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: color, size: 16),
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.10),
+                borderRadius: VxRadius.smAll,
+              ),
+              child: Icon(icon, color: color, size: 16),
+            ),
+            const SizedBox(width: VxTokens.spaceSm),
+            Text(title, style: VxType.label(context)),
+          ],
         ),
-        const SizedBox(width: VxSpacing.sm),
-        Expanded(
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final aspect in aspects)
-                Chip(
-                  label: Text(AspectExtractor.label(aspect)),
-                  labelStyle: Theme.of(context)
-                      .textTheme
-                      .labelSmall
-                      ?.copyWith(color: color, fontWeight: FontWeight.w700),
-                  backgroundColor: container,
-                  side: BorderSide.none,
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                ),
-            ],
-          ),
+        const SizedBox(height: VxTokens.spaceXs),
+        VxAspectHeatmap(
+          values: {
+            for (final aspect in aspects)
+              AspectExtractor.label(aspect): value,
+          },
         ),
       ],
     );

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import 'package:venturex/core/theme.dart';
+import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/validator.dart';
 import 'package:venturex/data/seed.dart';
 import 'package:venturex/state/app_state.dart';
@@ -84,115 +84,130 @@ class _AddCompanyScreenState extends State<AddCompanyScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Add a company')),
       body: ListView(
-        padding: const EdgeInsets.all(VxSpacing.md),
+        padding: const EdgeInsets.all(VxTokens.spaceMd),
         children: [
-          GradientCard(
-            padding: const EdgeInsets.all(VxSpacing.md),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.business, color: Colors.white),
-                ),
-                const SizedBox(width: VxSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Grow the directory',
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: VxStagger(
+                children: [
+                  VxHero(
+                    eyebrow: 'Directory',
+                    title: 'Grow the directory',
+                    subtitle: 'Entries are stored only on this device.',
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: VxRadius.mdAll,
+                          ),
+                          child:
+                              const Icon(Icons.business, color: Colors.white),
+                        ),
+                        const SizedBox(width: VxTokens.spaceSm),
+                        Text(
+                          'Local first',
                           style: Theme.of(context)
                               .textTheme
-                              .titleMedium
-                              ?.copyWith(color: Colors.white)),
-                      Text('Entries are stored only on this device.',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: Colors.white.withValues(alpha: 0.85))),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: VxSpacing.md),
-          SectionCard(
-            padding: const EdgeInsets.all(VxSpacing.lg),
-            child: Column(
-              children: [
-                VxTextField(
-                  label: 'Company name',
-                  controller: _nameController,
-                  error: _error('name'),
-                  hint: 'StudyLoop',
-                  prefixIcon: Icons.business_outlined,
-                  onChanged: (_) => setState(() => _touched.add('name')),
-                ),
-                const SizedBox(height: VxSpacing.md),
-                DropdownButtonFormField<String>(
-                  initialValue: _category,
-                  decoration: InputDecoration(
-                    labelText: 'Category',
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .outline
-                              .withValues(alpha: 0.35)),
+                              .labelLarge
+                              ?.copyWith(color: Colors.white),
+                        ),
+                      ],
                     ),
                   ),
-                  items: [
-                    for (final category in SeedData.categories)
-                      DropdownMenuItem(value: category, child: Text(category)),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) setState(() => _category = value);
-                  },
-                ),
-                const SizedBox(height: VxSpacing.md),
-                VxTextField(
-                  label: 'Description',
-                  controller: _descriptionController,
-                  error: _error('description'),
-                  hint: 'What does this company offer and to whom?',
-                  maxLength: 600,
-                  maxLines: 5,
-                  onChanged: (_) => setState(() => _touched.add('description')),
-                ),
-                const SizedBox(height: VxSpacing.md),
-                VxTextField(
-                  label: 'Website (optional)',
-                  controller: _websiteController,
-                  error: _error('website'),
-                  hint: 'example.com',
-                  keyboardType: TextInputType.url,
-                  prefixIcon: Icons.link,
-                  onChanged: (_) => setState(() => _touched.add('website')),
-                ),
-                if (_submitError != null) ...[
-                  const SizedBox(height: VxSpacing.md),
-                  Text(_submitError!,
-                      style: const TextStyle(color: VxColors.negative, fontSize: 13),
-                      textAlign: TextAlign.center),
+                  const SizedBox(height: VxTokens.spaceMd),
+                  VxSectionHeader(
+                    icon: Icons.edit_outlined,
+                    title: 'Company details',
+                    subtitle: 'A clear description helps future evaluations.',
+                  ),
+                  VxTonalCard(
+                    padding: const EdgeInsets.all(VxTokens.spaceLg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        VxTextField(
+                          label: 'Company name',
+                          controller: _nameController,
+                          error: _error('name'),
+                          hint: 'StudyLoop',
+                          prefixIcon: Icons.business_outlined,
+                          onChanged: (_) =>
+                              setState(() => _touched.add('name')),
+                        ),
+                        const SizedBox(height: VxTokens.spaceMd),
+                        DropdownButtonFormField<String>(
+                          initialValue: _category,
+                          decoration: InputDecoration(
+                            labelText: 'Category',
+                            filled: true,
+                            fillColor: VxTokens.surface(context),
+                            border: OutlineInputBorder(
+                              borderRadius: VxRadius.mdAll,
+                              borderSide: BorderSide(
+                                color: VxTokens.outline(context),
+                              ),
+                            ),
+                          ),
+                          items: [
+                            for (final category in SeedData.categories)
+                              DropdownMenuItem(
+                                  value: category, child: Text(category)),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _category = value);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: VxTokens.spaceMd),
+                        VxTextField(
+                          label: 'Description',
+                          controller: _descriptionController,
+                          error: _error('description'),
+                          hint: 'What does this company offer and to whom?',
+                          maxLength: 600,
+                          maxLines: 5,
+                          onChanged: (_) =>
+                              setState(() => _touched.add('description')),
+                        ),
+                        const SizedBox(height: VxTokens.spaceMd),
+                        VxTextField(
+                          label: 'Website (optional)',
+                          controller: _websiteController,
+                          error: _error('website'),
+                          hint: 'example.com',
+                          keyboardType: TextInputType.url,
+                          prefixIcon: Icons.link,
+                          onChanged: (_) =>
+                              setState(() => _touched.add('website')),
+                        ),
+                        if (_submitError != null) ...[
+                          const SizedBox(height: VxTokens.spaceMd),
+                          Text(
+                            _submitError!,
+                            style: const TextStyle(
+                                color: VxColors.negative, fontSize: 13),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                        const SizedBox(height: VxTokens.spaceLg),
+                        VxPrimaryButton(
+                          label: 'Add company',
+                          onPressed: _loading ? null : _submit,
+                          loading: _loading,
+                          icon: Icons.add,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: VxTokens.spaceLg),
                 ],
-                const SizedBox(height: VxSpacing.lg),
-                VxGradientButton(
-                  label: 'Add company',
-                  onPressed: _submit,
-                  enabled: !_loading,
-                  icon: Icons.add,
-                ),
-              ],
+              ),
             ),
           ),
-          const SizedBox(height: VxSpacing.lg),
         ],
       ),
     );

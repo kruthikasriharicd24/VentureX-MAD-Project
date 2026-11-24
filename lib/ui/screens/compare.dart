@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
-import 'package:venturex/core/theme.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
@@ -27,177 +27,150 @@ class CompareScreen extends StatelessWidget {
     if (first == null || second == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Compare ideas')),
-        body: const ErrorState(message: 'One of these evaluations is no longer available.'),
+        body: const VxErrorState(
+            message: 'One of these evaluations is no longer available.'),
       );
     }
 
     final winner = first.viabilityScore >= second.viabilityScore ? first : second;
     final loser = identical(winner, first) ? second : first;
     final difference = (winner.viabilityScore - loser.viabilityScore).round();
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Compare ideas')),
       body: ListView(
-        padding: const EdgeInsets.all(VxSpacing.md),
+        padding: const EdgeInsets.all(VxTokens.spaceMd),
         children: [
-          GradientCard(
-            brush: VxColors.coolGradient,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('The stronger signal',
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelSmall
-                        ?.copyWith(color: Colors.white.withValues(alpha: 0.8))),
-                const SizedBox(height: VxSpacing.sm),
-                Text(winner.ideaName,
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineSmall
-                        ?.copyWith(color: Colors.white)),
-                const SizedBox(height: VxSpacing.xs),
-                Text(
-                  difference == 0
-                      ? 'Both ideas score the same — differentiate on execution.'
-                      : '${winner.ideaName} leads by $difference points with a '
-                          '${winner.verdict.toLowerCase()} verdict.',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: Colors.white.withValues(alpha: 0.9)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: VxSpacing.md),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _IdeaColumn(entity: first)),
-              const SizedBox(width: VxSpacing.sm),
-              Expanded(child: _IdeaColumn(entity: second)),
-            ],
-          ),
-          const SizedBox(height: VxSpacing.md),
-          SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SectionHeading(
-                    title: 'Score by factor',
-                    subtitle: 'Higher is better for demand, gap and feasibility'),
-                const SizedBox(height: VxSpacing.md),
-                _CompareBar(
-                  label: 'Market demand',
-                  first: first.marketDemand,
-                  second: second.marketDemand,
-                  firstName: first.ideaName,
-                  secondName: second.ideaName,
-                ),
-                _CompareBar(
-                  label: 'Pain-point gap',
-                  first: first.painPointGap,
-                  second: second.painPointGap,
-                  firstName: first.ideaName,
-                  secondName: second.ideaName,
-                ),
-                _CompareBar(
-                  label: 'Competition pressure',
-                  first: first.competitionSaturation,
-                  second: second.competitionSaturation,
-                  firstName: first.ideaName,
-                  secondName: second.ideaName,
-                  lowerIsBetter: true,
-                ),
-                _CompareBar(
-                  label: 'Feasibility',
-                  first: first.feasibility,
-                  second: second.feasibility,
-                  firstName: first.ideaName,
-                  secondName: second.ideaName,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: VxSpacing.md),
-          SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SectionHeading(title: 'What to do next'),
-                const SizedBox(height: VxSpacing.sm),
-                Text(
-                  winner.verdict == 'Go'
-                      ? 'Back ${winner.ideaName} with a small pilot and track real sign-ups.'
-                      : winner.verdict == 'Tweak'
-                          ? 'Refine ${winner.ideaName} around the top complaint before scaling.'
-                          : 'Both ideas need sharper positioning; interview target users first.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: VxSpacing.lg),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => context.go(VxRoutes.ideaResult(firstId)),
-                  icon: const Icon(Icons.speed, size: 17),
-                  label: const Text('View first'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(46),
-                    side: const BorderSide(color: VxColors.primary),
-                    foregroundColor: VxColors.primary,
+          Center(
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(maxWidth: VxTokens.maxContentWidth),
+              child: VxStagger(
+                children: [
+                  VxHero(
+                    eyebrow: 'The stronger signal',
+                    title: winner.ideaName,
+                    subtitle: difference == 0
+                        ? 'Both ideas score the same — differentiate on execution.'
+                        : '${winner.ideaName} leads by $difference points with a '
+                            '${winner.verdict.toLowerCase()} verdict.',
+                    gradient: VxColors.coolGradient,
+                    child: VerdictPill(
+                      label: winner.verdict,
+                      color: VxColors.verdictColor(winner.verdict),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: VxSpacing.sm),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => context.go(VxRoutes.ideaResult(secondId)),
-                  icon: const Icon(Icons.speed, size: 17),
-                  label: const Text('View second'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(46),
-                    side: const BorderSide(color: VxColors.primary),
-                    foregroundColor: VxColors.primary,
+                  const SizedBox(height: VxTokens.spaceMd),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _ideaCard(context, first)),
+                      const SizedBox(width: VxTokens.spaceSm),
+                      Expanded(child: _ideaCard(context, second)),
+                    ],
                   ),
-                ),
+                  const SizedBox(height: VxTokens.spaceMd),
+                  if (wide)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _radarCard(context, first, second, wide),
+                        ),
+                        const SizedBox(width: VxTokens.spaceMd),
+                        Expanded(child: _factorCard(context, first, second)),
+                      ],
+                    )
+                  else
+                    Column(
+                      children: [
+                        _radarCard(context, first, second, wide),
+                        const SizedBox(height: VxTokens.spaceMd),
+                        _factorCard(context, first, second),
+                      ],
+                    ),
+                  const SizedBox(height: VxTokens.spaceMd),
+                  VxTonalCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        VxSectionHeader(
+                          icon: Icons.north_east,
+                          title: 'What to do next',
+                        ),
+                        Text(
+                          winner.verdict == 'Go'
+                              ? 'Back ${winner.ideaName} with a small pilot and track real sign-ups.'
+                              : winner.verdict == 'Tweak'
+                                  ? 'Refine ${winner.ideaName} around the top complaint before scaling.'
+                                  : 'Both ideas need sharper positioning; interview target users first.',
+                          style: VxType.body(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: VxTokens.spaceLg),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => context.go(VxRoutes.ideaResult(firstId)),
+                          icon: const Icon(Icons.speed, size: 17),
+                          label: const Text('View first'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(46),
+                            side: const BorderSide(color: VxColors.primary),
+                            foregroundColor: VxColors.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: VxTokens.spaceSm),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => context.go(VxRoutes.ideaResult(secondId)),
+                          icon: const Icon(Icons.speed, size: 17),
+                          label: const Text('View second'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(46),
+                            side: const BorderSide(color: VxColors.primary),
+                            foregroundColor: VxColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: VxTokens.spaceLg),
+                ],
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: VxSpacing.lg),
         ],
       ),
     );
   }
-}
 
-class _IdeaColumn extends StatelessWidget {
-  const _IdeaColumn({required this.entity});
-
-  final EvaluationEntity entity;
-
-  @override
-  Widget build(BuildContext context) {
-    return SectionCard(
-      padding: const EdgeInsets.all(VxSpacing.md),
+  Widget _ideaCard(BuildContext context, EvaluationEntity entity) {
+    return VxTonalCard(
+      padding: const EdgeInsets.all(VxTokens.spaceMd),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(entity.ideaName,
-              style: Theme.of(context).textTheme.titleSmall,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis),
-          const SizedBox(height: VxSpacing.xs),
+          Text(
+            entity.ideaName,
+            style: VxType.cardTitle(context),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: VxTokens.spaceXs),
           CategoryPill(category: entity.category),
-          const SizedBox(height: VxSpacing.md),
-          Text('${entity.viabilityScore.toInt()}',
-              style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                    color: VxColors.verdictColor(entity.verdict),
-                  )),
+          const SizedBox(height: VxTokens.spaceMd),
+          Text(
+            '${entity.viabilityScore.toInt()}',
+            style: VxType.metric(context,
+                color: VxColors.verdictColor(entity.verdict)),
+          ),
+          const SizedBox(height: VxTokens.spaceXs),
           VerdictPill(
             label: entity.verdict,
             color: VxColors.verdictColor(entity.verdict),
@@ -206,77 +179,130 @@ class _IdeaColumn extends StatelessWidget {
       ),
     );
   }
-}
 
-class _CompareBar extends StatelessWidget {
-  const _CompareBar({
-    required this.label,
-    required this.first,
-    required this.second,
-    required this.firstName,
-    required this.secondName,
-    this.lowerIsBetter = false,
-  });
-
-  final String label;
-  final double first;
-  final double second;
-  final String firstName;
-  final String secondName;
-  final bool lowerIsBetter;
-
-  @override
-  Widget build(BuildContext context) {
-    final firstWins = lowerIsBetter ? first < second : first > second;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: VxSpacing.md),
+  Widget _radarCard(
+    BuildContext context,
+    EvaluationEntity first,
+    EvaluationEntity second,
+    bool wide,
+  ) {
+    return VxTonalCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: Theme.of(context).textTheme.labelMedium),
-          const SizedBox(height: VxSpacing.sm),
+          VxSectionHeader(
+            icon: Icons.radar,
+            title: 'Factor radar',
+            subtitle: 'A balanced view of both ideas',
+          ),
+          Center(
+            child: VxRadarChart(
+              labels: const ['Demand', 'Gap', 'Competition', 'Feasibility'],
+              series: [
+                [
+                  first.marketDemand,
+                  first.painPointGap,
+                  100 - first.competitionSaturation,
+                  first.feasibility,
+                ],
+                [
+                  second.marketDemand,
+                  second.painPointGap,
+                  100 - second.competitionSaturation,
+                  second.feasibility,
+                ],
+              ],
+              colors: const [VxColors.primary, VxColors.secondary],
+              size: wide ? 280 : 230,
+            ),
+          ),
+          const SizedBox(height: VxTokens.spaceXs),
           Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox(
-                width: 58,
-                child: Text(firstName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall),
+              Container(
+                width: 10,
+                height: 10,
+                decoration: const BoxDecoration(
+                    color: VxColors.primary, shape: BoxShape.circle),
               ),
-              const SizedBox(width: VxSpacing.sm),
-              Expanded(
-                child: ScoreBar(
-                    label: '',
-                    value: first,
-                    color: firstWins ? VxColors.primary : VxColors.muted),
+              const SizedBox(width: VxTokens.spaceXs),
+              Text(first.ideaName,
+                  style: VxType.caption(context),
+                  overflow: TextOverflow.ellipsis),
+              const SizedBox(width: VxTokens.spaceMd),
+              Container(
+                width: 10,
+                height: 10,
+                decoration: const BoxDecoration(
+                    color: VxColors.secondary, shape: BoxShape.circle),
               ),
-              const SizedBox(width: VxSpacing.sm),
-              Text('${first.toInt()}',
-                  style: Theme.of(context).textTheme.labelMedium),
+              const SizedBox(width: VxTokens.spaceXs),
+              Text(second.ideaName,
+                  style: VxType.caption(context),
+                  overflow: TextOverflow.ellipsis),
             ],
           ),
-          const SizedBox(height: VxSpacing.sm),
-          Row(
-            children: [
-              SizedBox(
-                width: 58,
-                child: Text(secondName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall),
-              ),
-              const SizedBox(width: VxSpacing.sm),
-              Expanded(
-                child: ScoreBar(
-                    label: '',
-                    value: second,
-                    color: !firstWins ? VxColors.secondary : VxColors.muted),
-              ),
-              const SizedBox(width: VxSpacing.sm),
-              Text('${second.toInt()}',
-                  style: Theme.of(context).textTheme.labelMedium),
-            ],
+        ],
+      ),
+    );
+  }
+
+  Widget _factorCard(
+    BuildContext context,
+    EvaluationEntity first,
+    EvaluationEntity second,
+  ) {
+    return VxTonalCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          VxSectionHeader(
+            icon: Icons.insights_outlined,
+            title: 'Score by factor',
+            subtitle: 'Higher is better for demand, gap and feasibility',
+          ),
+          _factor(context, 'Market demand', first.marketDemand,
+              second.marketDemand, first.ideaName, second.ideaName),
+          _factor(context, 'Pain-point gap', first.painPointGap,
+              second.painPointGap, first.ideaName, second.ideaName),
+          _factor(context, 'Competition pressure', first.competitionSaturation,
+              second.competitionSaturation, first.ideaName, second.ideaName,
+              lowerIsBetter: true),
+          _factor(context, 'Feasibility', first.feasibility, second.feasibility,
+              first.ideaName, second.ideaName),
+        ],
+      ),
+    );
+  }
+
+  Widget _factor(
+    BuildContext context,
+    String label,
+    double first,
+    double second,
+    String firstName,
+    String secondName, {
+    bool lowerIsBetter = false,
+  }) {
+    final firstWins = lowerIsBetter ? first < second : first > second;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: VxTokens.spaceMd),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(label, style: VxType.label(context)),
+          const SizedBox(height: VxTokens.spaceSm),
+          VxScoreBar(
+            label: firstName,
+            value: first,
+            color: firstWins ? VxColors.primary : VxColors.muted,
+          ),
+          const SizedBox(height: VxTokens.spaceSm),
+          VxScoreBar(
+            label: secondName,
+            value: second,
+            color: !firstWins ? VxColors.secondary : VxColors.muted,
           ),
         ],
       ),
