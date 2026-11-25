@@ -59,6 +59,8 @@ void main() {
     expect(find.text('Demo mode is on — the sample idea is loaded.'),
         findsOneWidget);
     expect(find.text('Live what-if lab'), findsOneWidget);
+    expect(find.textContaining('Saved baseline: 61 / 100 (Tweak)'),
+        findsOneWidget);
 
     final priceSlider = find.byType(Slider).last;
     await tester.ensureVisible(priceSlider);

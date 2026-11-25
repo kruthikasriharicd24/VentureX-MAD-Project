@@ -19,6 +19,7 @@ class AppState extends ChangeNotifier {
   final SettingsStore? _settings;
 
   bool initialized = false;
+  String? initializationError;
   UserEntity? user;
   bool demoMode = false;
 
@@ -27,12 +28,33 @@ class AppState extends ChangeNotifier {
   List<ReviewEntity>? _cachedReviews;
   List<EvaluationEntity>? _cachedEvaluations;
 
-  Future<void> initialize() async {
-    await repository.initialize();
-    user = await repository.currentUser;
-    demoMode = _settings?.demoMode.value ?? false;
-    initialized = true;
-    notifyListeners();
+  Future<void>? _initializing;
+
+  /// Safe to call more than once: concurrent retries share the same future so
+  /// the splash screen can never open the local database twice.
+  Future<void> initialize() {
+    final pending = _initializing;
+    if (pending != null) return pending;
+    final future = _initialize();
+    _initializing = future;
+    return future.whenComplete(() {
+      _initializing = null;
+      notifyListeners();
+    });
+  }
+
+  Future<void> _initialize() async {
+    initializationError = null;
+    try {
+      await repository.initialize();
+      user = await repository.currentUser;
+      demoMode = _settings?.demoMode.value ?? false;
+      initialized = true;
+    } catch (_) {
+      initialized = false;
+      initializationError =
+          'Could not open your local workspace. Check device storage and try again.';
+    }
   }
 
   bool get isSignedIn => user != null;

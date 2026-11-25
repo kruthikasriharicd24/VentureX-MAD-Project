@@ -47,7 +47,12 @@ class AppRepository {
   Future<void> initialize() async {
     await _db.open();
     await SeedData.seed(_db);
-    currentUserId.value = await _session.readUserId();
+    // Keystore reads can block on a locked device; never let a background
+    // security handshake keep the branded splash on screen indefinitely.
+    currentUserId.value = await _session.readUserId().timeout(
+          const Duration(seconds: 5),
+          onTimeout: () => null,
+        );
     await refresh();
   }
 

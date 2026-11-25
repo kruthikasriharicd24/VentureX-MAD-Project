@@ -1,30 +1,36 @@
 # Visual QA capture list
 
-Screenshots are captured locally from the Android emulator/device; no cloud service is used. If images are not committed, use this checklist before a demo.
+All 12 views below are committed as PNGs in this folder. They were captured locally from `emulator-5554` using the final debug APK; no cloud service is used and all app data is synthetic seed data.
 
 ## Capture commands
 
 ```bat
-C:\flutter\bin\flutter.bat emulators --launch Pixel_9
 C:\flutter\bin\flutter.bat build apk --debug --no-pub
-C:\Users\Srihari\AppData\Local\Android\Sdk\platform-tools\adb.exe install -r build\app\outputs\flutter-apk\app-debug.apk
-C:\Users\Srihari\AppData\Local\Android\Sdk\platform-tools\adb.exe shell monkey -p com.venturex.app -c android.intent.category.LAUNCHER 1
-C:\Users\Srihari\AppData\Local\Android\Sdk\platform-tools\adb.exe exec-out screencap -p > docs\screenshots\01-onboarding.png
+set ADB=C:\Users\Srihari\AppData\Local\Android\Sdk\platform-tools\adb.exe
+%ADB% shell am force-stop com.venturex.app
+%ADB% push build\app\outputs\flutter-apk\app-debug.apk /data/local/tmp/vx.apk
+%ADB% shell pm install -r /data/local/tmp/vx.apk
+%ADB% shell pm clear com.venturex.app
+%ADB% shell am start -n com.venturex.app/.MainActivity
+%ADB% shell screencap -p /sdcard/vx.png
+%ADB% pull /sdcard/vx.png docs\screenshots\01-onboarding.png
 ```
 
-Sign in with `demo@venturex.app` / `Demo1234`, or use **Use demo account** on the login screen.
+`adb install -r` can hang on a busy emulator; pushing the APK to `/data/local/tmp` and installing from there is reliable. Always `am force-stop` before `pm clear`, otherwise the old Flutter process can survive. If Android shows a `System UI isn't responding` / `Pixel Launcher isn't responding` dialog, tap **Wait** before capturing.
 
-## Required views
+Sign in with `demo@venturex.app` / `Demo1234`, or use **Use demo account** on the login screen. For the tablet shell, run `%ADB% shell wm density 160` before relaunching, then restore `%ADB% shell wm density 420`.
+
+## Captured views
 
 1. `01-onboarding.png` — first-run story, page 1.
 2. `02-login.png` — login with demo shortcut.
-3. `03-dashboard.png` — dark or light hero, metrics and category chart.
+3. `03-dashboard.png` — hero, metrics and category chart.
 4. `04-companies.png` — directory with filter bottom sheet open.
 5. `05-company-detail.png` — reviews, aspects and sentiment.
 6. `06-evaluator.png` — form plus live what-if lab.
 7. `07-result.png` — animated gauge, radar, confidence and themes.
 8. `08-history.png` — saved evaluations and compare selection.
-9. `09-compare.png` — side-by-side comparison.
+9. `09-compare.png` — side-by-side comparison with overlaid radar.
 10. `10-profile.png` — demo actions, theme and Material You settings.
 11. `11-dark-result.png` — same result view in dark theme.
 12. `12-tablet-shell.png` — ≥840dp navigation rail and contextual workspace pane.

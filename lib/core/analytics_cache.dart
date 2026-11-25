@@ -18,7 +18,10 @@ class AnalyticsCoordinator {
 
   static const taskName = 'refreshVentureXAnalyticsCache';
   static const cacheKey = 'dashboard_snapshot_v2';
+  static const workspaceReadyKey = 'venturex.workspace_ready';
 
+  /// Called only after the main isolate has finished seeding and reading the
+  /// local database, so a queued task can never contend with first startup.
   Future<void> initialize() async {
     await Workmanager().initialize(
       analyticsCallbackDispatcher,
@@ -28,8 +31,10 @@ class AnalyticsCoordinator {
       'venturex-analytics-cache',
       taskName,
       frequency: const Duration(hours: 6),
-      initialDelay: const Duration(minutes: 2),
+      initialDelay: const Duration(minutes: 15),
     );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(workspaceReadyKey, true);
   }
 
   /// Foreground refresh used by pull-to-refresh and the dashboard header.
@@ -79,12 +84,17 @@ void analyticsCallbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     if (task != AnalyticsCoordinator.taskName) return true;
     try {
+      // A task queued by an older install can still run on boot. Wait until
+      // this install has finished its first local workspace initialization.
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(AnalyticsCoordinator.workspaceReadyKey) != true) {
+        return true;
+      }
       final db = AppDatabase.instance;
       await db.open();
       final snapshot = await AnalyticsCoordinator.buildSnapshot(db);
       await db.writeCache(AnalyticsCoordinator.cacheKey, snapshot);
       await db.close();
-      final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(
         SettingsStore.lastUpdatedKey,
         DateTime.now().millisecondsSinceEpoch,

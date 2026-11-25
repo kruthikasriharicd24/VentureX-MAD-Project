@@ -1,7 +1,7 @@
-import 'package:venturex/core/hash.dart';
+import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
+
 import 'package:venturex/data/database.dart';
 import 'package:venturex/data/models.dart';
-import 'package:venturex/logic/sentiment.dart';
 
 /// Deterministic first-launch seed: 6 users, 25 companies, 150 reviews.
 class SeedData {
@@ -11,13 +11,41 @@ class SeedData {
     'EdTech', 'FinTech', 'Food Delivery', 'HealthTech', 'E-commerce', 'Mobility', 'SaaS'
   ];
 
+  /// Pre-computed PBKDF2-HMAC-SHA256 hashes (60 000 iterations, 32-byte key).
+  /// They are generated once at build time so first launch inserts six users
+  /// without running six pure-Dart KDFs on the UI isolate — that alone shaved
+  /// ~25 seconds off cold start on a mid-range emulator.
   static const List<_SeedUser> _users = [
-    _SeedUser('demo@venturex.app', 'Demo Founder', 'Demo1234'),
-    _SeedUser('ava@venturex.app', 'Ava Sharma', 'Review1234'),
-    _SeedUser('noah@venturex.app', 'Noah Miller', 'Review1234'),
-    _SeedUser('mia@venturex.app', 'Mia Chen', 'Review1234'),
-    _SeedUser('leo@venturex.app', 'Leo Martin', 'Review1234'),
-    _SeedUser('zoe@venturex.app', 'Zoe Patel', 'Review1234'),
+    _SeedUser(
+      'demo@venturex.app',
+      'Demo Founder',
+      'pbkdf2-sha256\$60000\$esTSGsdrVi52IHCulm5BaE3+wWff/tNaHAMzPXoKROY=',
+    ),
+    _SeedUser(
+      'ava@venturex.app',
+      'Ava Sharma',
+      'pbkdf2-sha256\$60000\$ciPUBkgnfmQT0l3SrrVJsv717W3M68I8K7PYmcgj/z4=',
+    ),
+    _SeedUser(
+      'noah@venturex.app',
+      'Noah Miller',
+      'pbkdf2-sha256\$60000\$o18kKIwLJs21C5ThO+Qj6bAAUC7jbd4lM65Re4Kfulo=',
+    ),
+    _SeedUser(
+      'mia@venturex.app',
+      'Mia Chen',
+      'pbkdf2-sha256\$60000\$6DeHAWNiys+/+aTDyOQjr3enzI/XZ0Or57836pCtenA=',
+    ),
+    _SeedUser(
+      'leo@venturex.app',
+      'Leo Martin',
+      'pbkdf2-sha256\$60000\$rVsaP+eBIbzSqzRPyOE858kYfAbOS/5DFDWcKdIp//U=',
+    ),
+    _SeedUser(
+      'zoe@venturex.app',
+      'Zoe Patel',
+      'pbkdf2-sha256\$60000\$uKNkDzYjvhqvkU3gRpZ8dga5o/wDu8jdXJgxABysWBc=',
+    ),
   ];
 
   static const List<_SeedCompany> _companies = [
@@ -76,131 +104,152 @@ class SeedData {
   static const List<_SeedReview> _templates = [
     _SeedReview('Excellent value for the price',
         'The pricing is fair and the app is easy to use. I recommend it to students starting out.',
-        5, 'price,ux'),
+        5, 'price,ux', 0.6351489523872873),
     _SeedReview('Too expensive for students',
         'The pricing is expensive and the subscription fee is hard to justify. Cheaper alternatives exist.',
-        2, 'price'),
+        2, 'price', -0.3941185679308146),
     _SeedReview('Smooth and reliable experience',
         'Works reliably every day and the interface is intuitive. Support answered my question quickly.',
-        5, 'ux,reliability,support'),
+        5, 'ux,reliability,support', 0.5827829453479101),
     _SeedReview('Support never replied',
         'Support was unhelpful and ignored my ticket for days. Very frustrating experience.',
-        1, 'support'),
+        1, 'support', -0.8798266996519848),
     _SeedReview('Great support team',
         'The support team was friendly and responsive. They fixed my issue in one chat session.',
-        5, 'support,ux'),
+        5, 'support,ux', 0.39411856793081457),
     _SeedReview('App crashes constantly',
         'The app crashes on launch and the bugs make it unusable. Very disappointing and unreliable.',
-        1, 'ux,reliability'),
+        1, 'ux,reliability', -0.945936183533936),
     _SeedReview('Fast delivery and clear tracking',
         'Delivery arrived early and tracking was accurate. Packaging was clean and the order was correct.',
-        5, 'delivery,trust'),
+        5, 'delivery,trust', 0.525083943312195),
     _SeedReview('Delivery always late',
         'Delivery was late twice and the courier never arrived on time. Tracking was missing for hours.',
-        2, 'delivery'),
+        2, 'delivery', 0.0),
     _SeedReview('Trustworthy and transparent',
         'I trust this service. Payments are secure, refunds are transparent and there are no hidden charges.',
-        5, 'trust,price'),
+        5, 'trust,price', 0.8700616617426719),
     _SeedReview('Data privacy concerns',
         'Privacy settings are unclear and my data felt exposed. I am concerned about security and hidden charges.',
-        2, 'trust,price'),
+        2, 'trust,price', -0.525083943312195),
     _SeedReview('Intuitive design saves time',
         'The clean design and intuitive navigation make everyday tasks quick and pleasant.',
-        5, 'ux'),
+        5, 'ux', 0.8482836399575129),
     _SeedReview('Confusing interface',
         'The interface is confusing and clunky. Search is slow and I could not find basic settings.',
-        2, 'ux,reliability'),
+        2, 'ux,reliability', -0.7615941559557649),
     _SeedReview('Dependable during peak hours',
         'The service stayed stable during peak hours. No downtime and the experience was smooth.',
-        5, 'reliability,ux'),
+        5, 'reliability,ux', 0.0),
     _SeedReview('Unreliable service',
         'Frequent downtime and outages make this unreliable. It failed during an important deadline.',
-        1, 'reliability'),
+        1, 'reliability', -0.8232006455858832),
     _SeedReview('Helpful onboarding',
         'Helpful instructions and a friendly team made onboarding easy. I would recommend it to beginners.',
-        5, 'support,ux'),
+        5, 'support,ux', 0.8889014796847765),
     _SeedReview('Rude staff and slow response',
         'Staff were rude and response times were terrible. My complaint was ignored for a week.',
-        1, 'support,trust'),
+        1, 'support,trust', -0.9051482536448665),
     _SeedReview('Affordable and worth it',
         'Affordable plans with generous free tier. The value for money is excellent for small teams.',
-        5, 'price'),
+        5, 'price', 0.8889014796847765),
     _SeedReview('Overpriced premium plan',
         'The premium plan is overpriced and the fee increases every year without clear value.',
-        2, 'price,trust'),
+        2, 'price,trust', -0.7615941559557649),
     _SeedReview('Secure and reliable payments',
         'Payments are fast, secure and reliable. The refund process was transparent and quick.',
-        5, 'trust,reliability'),
+        5, 'trust,reliability', 0.8889014796847765),
     _SeedReview('Hidden charges at checkout',
         'Hidden charges appeared at checkout and billing was unclear. I regret using this service.',
-        1, 'price,trust'),
+        1, 'price,trust', -0.7615941559557649),
     _SeedReview('Great user experience overall',
         'Clean screens, useful search and a smooth experience. It works well on mobile and desktop.',
-        5, 'ux'),
+        5, 'ux', 0.8232006455858832),
     _SeedReview('Slow and buggy',
         'The app is slow and buggy with constant errors. Every update seems to break something else.',
-        2, 'ux,reliability'),
+        2, 'ux,reliability', -0.6351489523872873),
     _SeedReview('Consistent quality',
         'Consistent quality, reliable service and fair pricing. It has become part of my daily routine.',
-        5, 'reliability,price'),
+        5, 'reliability,price', 0.6351489523872873),
     _SeedReview('Delivery tracking missing',
         'My order was delayed and there was no delivery tracking. Support could not explain where it was.',
-        2, 'delivery,support'),
+        2, 'delivery,support', -0.32151273753163434),
   ];
 
   /// Idempotent: returns immediately when companies already exist.
+  ///
+  /// All 181 rows are written with three multi-row statements inside one
+  /// transaction. The previous version issued one platform-channel insert per
+  /// row, which cost more than a minute on a cold Android emulator even though
+  /// SQLite itself was idle between calls.
   static Future<void> seed(AppDatabase db) async {
     if (await db.countCompanies() > 0) return;
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    final userIds = <int>[];
-    for (var i = 0; i < _users.length; i++) {
-      final user = _users[i];
-      final salt = 'venturex-demo-salt-$i';
-      userIds.add(await db.insertUser(UserEntity(
-        email: user.email,
-        displayName: user.displayName,
-        salt: salt,
-        passwordHash: Hash.hashPassword(user.password, salt),
-        createdAt: now,
-      )));
+    String q(String value) => "'${value.replaceAll("'", "''")}'";
+    Future<int> maxId(DatabaseExecutor executor, String table) async {
+      final rows = await executor.rawQuery(
+        'SELECT COALESCE(MAX(id), 0) AS max_id FROM $table',
+      );
+      return (rows.first['max_id'] as num?)?.toInt() ?? 0;
     }
 
-    final companyIds = <int>[];
-    for (var i = 0; i < _companies.length; i++) {
-      final company = _companies[i];
-      companyIds.add(await db.insertCompany(CompanyEntity(
-        name: company.name,
-        normalizedName: company.name.toLowerCase(),
-        category: company.category,
-        description: company.description,
-        website: 'https://${company.domain}',
-        createdBy: userIds.first,
-        createdAt: now - i * 86400000,
-      )));
-    }
+    await db.transaction((tx) async {
+      // Every read must go through `tx`; using the outer connection here makes
+      // sqflite report "database has been locked for 10 seconds".
+      final userBase = await maxId(tx, 'users');
+      final companyBase = await maxId(tx, 'companies');
+      final reviewBase = await maxId(tx, 'reviews');
 
-    var reviewNo = 0;
-    for (var c = 0; c < companyIds.length; c++) {
-      for (var slot = 0; slot < 6; slot++) {
-        final template = _templates[(c * 5 + slot) % _templates.length];
-        // Spread reviews across the last 12 months so momentum trends are real.
-        final timestamp =
-            now - reviewNo * (365 * 86400000 ~/ _companies.length ~/ 6);
-        await db.insertReview(ReviewEntity(
-          companyId: companyIds[c],
-          userId: userIds[slot % userIds.length],
-          rating: template.rating,
-          title: template.title,
-          text: template.text,
-          aspects: template.aspects,
-          sentimentScore: SentimentScorer.score(template.text),
-          createdAt: timestamp,
-          updatedAt: timestamp,
-        ));
-        reviewNo++;
+      final userRows = <String>[
+        for (var i = 0; i < _users.length; i++)
+          '(${userBase + i + 1}, ${q(_users[i].email)}, '
+          '${q(_users[i].passwordHash)}, ${q('venturex-demo-salt-$i')}, '
+          '${q(_users[i].displayName)}, $now)',
+      ];
+      await tx.rawInsert(
+        'INSERT INTO users '
+        '(id, email, password_hash, salt, display_name, created_at) VALUES '
+        '${userRows.join(', ')}',
+      );
+
+      final companyRows = <String>[
+        for (var i = 0; i < _companies.length; i++)
+          '(${companyBase + i + 1}, ${q(_companies[i].name)}, '
+          '${q(_companies[i].name.toLowerCase())}, ${q(_companies[i].category)}, '
+          '${q(_companies[i].description)}, ${q('https://${_companies[i].domain}')}, '
+          '${userBase + 1}, ${now - i * 86400000})',
+      ];
+      await tx.rawInsert(
+        'INSERT INTO companies '
+        '(id, name, normalized_name, category, description, website, '
+        'created_by, created_at) VALUES ${companyRows.join(', ')}',
+      );
+
+      final reviewRows = <String>[];
+      var reviewNo = 0;
+      for (var c = 0; c < _companies.length; c++) {
+        for (var slot = 0; slot < 6; slot++) {
+          final template = _templates[(c * 5 + slot) % _templates.length];
+          // Spread reviews across the last 12 months so momentum trends are real.
+          final timestamp =
+              now - reviewNo * (365 * 86400000 ~/ _companies.length ~/ 6);
+          reviewRows.add(
+            '(${reviewBase + reviewNo + 1}, ${companyBase + c + 1}, '
+            '${userBase + slot % _users.length + 1}, ${template.rating}, '
+            '${q(template.title)}, ${q(template.text)}, ${q(template.aspects)}, '
+            '${template.sentiment}, $timestamp, $timestamp, 0)',
+          );
+          reviewNo++;
+        }
       }
-    }
+      await tx.rawInsert(
+        'INSERT INTO reviews '
+        '(id, company_id, user_id, rating, title, text, aspects, '
+        'sentiment_score, created_at, updated_at, helpful_count) VALUES '
+        '${reviewRows.join(', ')}',
+      );
+    });
   }
 
   /// Deterministic, database-free view of the seeded companies.
@@ -236,7 +285,7 @@ class SeedData {
           title: template.title,
           text: template.text,
           aspects: template.aspects,
-          sentimentScore: SentimentScorer.score(template.text),
+          sentimentScore: template.sentiment,
           createdAt: reviewNo,
           updatedAt: reviewNo,
         ));
@@ -250,9 +299,9 @@ class SeedData {
 class _SeedUser {
   final String email;
   final String displayName;
-  final String password;
+  final String passwordHash;
 
-  const _SeedUser(this.email, this.displayName, this.password);
+  const _SeedUser(this.email, this.displayName, this.passwordHash);
 }
 
 class _SeedCompany {
@@ -269,6 +318,13 @@ class _SeedReview {
   final String text;
   final int rating;
   final String aspects;
+  final double sentiment;
 
-  const _SeedReview(this.title, this.text, this.rating, this.aspects);
+  const _SeedReview(
+    this.title,
+    this.text,
+    this.rating,
+    this.aspects,
+    this.sentiment,
+  );
 }

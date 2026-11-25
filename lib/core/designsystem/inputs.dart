@@ -42,31 +42,30 @@ class VxPrimaryButton extends StatelessWidget {
           borderRadius: VxRadius.mdAll,
           onTap: enabled ? onPressed : null,
           child: Center(
-            child: loading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (loading)
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
                       color: Colors.white,
                     ),
                   )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (icon != null) ...[
-                        Icon(icon, color: Colors.white, size: 19),
-                        const SizedBox(width: VxTokens.spaceXs),
-                      ],
-                      Text(
-                        label,
-                        style: Theme.of(context)
-                            .textTheme
-                            .labelLarge
-                            ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
-                      ),
-                    ],
-                  ),
+                else if (icon != null)
+                  Icon(icon, color: Colors.white, size: 19),
+                const SizedBox(width: VxTokens.spaceXs),
+                Text(
+                  label,
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelLarge
+                      ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
           ),
         ),
       ),

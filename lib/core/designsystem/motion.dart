@@ -51,14 +51,21 @@ class VxEnter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Bake the delay into the animation's interval instead of using a Timer:
+    // the entrance still completes in one finite, testable animation and
+    // VxStagger now genuinely staggers instead of animating everything at once.
+    final total = delay + duration;
+    final start = total.inMicroseconds == 0
+        ? 0.0
+        : (delay.inMicroseconds / total.inMicroseconds).clamp(0.0, 0.999);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: duration,
-      curve: VxMotion.standard,
+      duration: total,
+      curve: Interval(start, 1, curve: VxMotion.standard),
       builder: (context, value, child) {
-        final eased = Curves.easeOut.transform(value);
+        final eased = value.clamp(0.0, 1.0);
         return Opacity(
-          opacity: eased.clamp(0, 1),
+          opacity: eased,
           child: Transform.translate(
             offset: Offset(0, offset * (1 - eased)),
             child: Transform.scale(

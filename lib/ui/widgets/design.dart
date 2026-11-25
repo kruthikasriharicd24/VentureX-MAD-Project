@@ -139,6 +139,7 @@ class VxGradientButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.enabled = true,
+    this.loading = false,
     this.icon,
     this.height = 54,
     this.brush = VxColors.brandGradient,
@@ -147,6 +148,7 @@ class VxGradientButton extends StatelessWidget {
   final String label;
   final VoidCallback onPressed;
   final bool enabled;
+  final bool loading;
   final IconData? icon;
   final double height;
   final Gradient brush;
@@ -154,35 +156,44 @@ class VxGradientButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = VxRadius.mdAll;
+    final active = enabled && !loading;
     return Semantics(
       button: true,
-      enabled: enabled,
+      enabled: active,
       child: Container(
         width: double.infinity,
         height: math.max(height, VxTokens.hitTarget),
         decoration: BoxDecoration(
-          gradient: enabled
+          gradient: active
               ? brush
               : LinearGradient(colors: [
                   VxTokens.surfaceTonal(context),
                   VxTokens.surface(context),
                 ]),
           borderRadius: radius,
-          boxShadow: enabled ? VxElevation.tinted(VxColors.primary) : null,
+          boxShadow: active ? VxElevation.tinted(VxColors.primary) : null,
         ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             borderRadius: radius,
-            onTap: enabled ? onPressed : null,
+            onTap: active ? onPressed : null,
             child: Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (icon != null) ...[
+                  if (loading)
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Colors.white,
+                      ),
+                    )
+                  else if (icon != null)
                     Icon(icon, color: Colors.white, size: 20),
-                    const SizedBox(width: 10),
-                  ],
+                  const SizedBox(width: 10),
                   Text(
                     label,
                     style: Theme.of(context)
@@ -230,7 +241,7 @@ class VxTextField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final IconData? prefixIcon;
   final TextInputAction? textInputAction;
-  final VoidCallback? onSubmitted;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -247,7 +258,7 @@ class VxTextField extends StatelessWidget {
       maxLines: maxLines,
       enabled: enabled,
       textInputAction: textInputAction,
-      onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
+      onSubmitted: onSubmitted,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,

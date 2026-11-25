@@ -40,9 +40,13 @@ class VxRoutes {
 }
 
 GoRouter buildRouter(AppState app, {SettingsStore? settings}) {
+  // Onboarding completion lives in SettingsStore, auth lives in AppState.
+  // Listening to both avoids a redirect that depends on one explicit `go`.
+  final refreshables = <Listenable>[app];
+  if (settings != null) refreshables.add(settings.settingsListenable);
   return GoRouter(
     initialLocation: VxRoutes.splash,
-    refreshListenable: app,
+    refreshListenable: Listenable.merge(refreshables),
     debugLogDiagnostics: false,
     redirect: (context, state) {
       if (!app.initialized) return VxRoutes.splash;

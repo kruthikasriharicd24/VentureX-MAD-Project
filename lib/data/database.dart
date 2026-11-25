@@ -49,6 +49,13 @@ class AppDatabase {
 
   Future<void> _onConfigure(Database db) async {
     await db.execute('PRAGMA foreign_keys = ON');
+    // WAL lets the WorkManager isolate read the snapshot while the UI writes
+    // reviews or evaluations. Fall back silently on unusual SQLite builds.
+    try {
+      await db.rawQuery('PRAGMA journal_mode = WAL');
+    } catch (_) {
+      // The app works with the default rollback journal too.
+    }
   }
 
   Future<void> _create(Database db, int version) async {

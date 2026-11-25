@@ -27,6 +27,8 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
   final _budgetController = TextEditingController();
   final _teamController = TextEditingController();
 
+  bool _demoHydrated = false;
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -36,6 +38,28 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
     _budgetController.dispose();
     _teamController.dispose();
     super.dispose();
+  }
+
+  /// Demo mode can be persisted from Profile while the form state is not.
+  /// Hydrate it whenever the two drift, so the banner and the visible fields
+  /// can never disagree. A user who has started typing is never overwritten.
+  void _hydrateDemo(AppState app, EvaluationState state) {
+    if (_demoHydrated ||
+        !app.demoMode ||
+        state.touched.isNotEmpty ||
+        state.form.ideaName.isNotEmpty) {
+      return;
+    }
+    _demoHydrated = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) state.loadDemoIdea();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _hydrateDemo(context.read<AppState>(), context.read<EvaluationState>());
   }
 
   void _sync(IdeaFormState form) {
@@ -57,20 +81,26 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
     final state = context.read<EvaluationState>();
     if (!state.isValid) {
       state.revealAllErrors();
+      state.setSubmitError('Check the highlighted fields and try again.');
       return;
     }
     state.setLoading(true);
     state.setSubmitError(null);
     final form = state.form;
-    final id = await context.read<AppState>().evaluate(
-          ideaName: form.ideaName.trim(),
-          category: form.category,
-          problemStatement: form.problemStatement.trim(),
-          targetAudience: form.targetAudience.trim(),
-          revenueModel: form.revenueModel.trim(),
-          budget: double.tryParse(form.budget.trim()) ?? 0,
-          teamSize: int.tryParse(form.teamSize.trim()) ?? 0,
-        );
+    int? id;
+    try {
+      id = await context.read<AppState>().evaluate(
+            ideaName: form.ideaName.trim(),
+            category: form.category,
+            problemStatement: form.problemStatement.trim(),
+            targetAudience: form.targetAudience.trim(),
+            revenueModel: form.revenueModel.trim(),
+            budget: double.tryParse(form.budget.trim()) ?? 0,
+            teamSize: int.tryParse(form.teamSize.trim()) ?? 0,
+          );
+    } catch (_) {
+      id = null;
+    }
     if (!mounted) return;
     state.setLoading(false);
     if (id == null) {
@@ -85,6 +115,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
     final app = context.watch<AppState>();
     final state = context.watch<EvaluationState>();
     final form = state.form;
+    _hydrateDemo(app, state);
     _sync(form);
 
     return ListView(
@@ -173,6 +204,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                         hint: 'StudyLoop',
                         prefixIcon: Icons.business_outlined,
                         onChanged: (value) => state.onField('ideaName', value),
+                        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                       ),
                       const SizedBox(height: VxSpacing.md),
                       DropdownButtonFormField<String>(
@@ -208,6 +240,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                         maxLines: 5,
                         onChanged: (value) =>
                             state.onField('problemStatement', value),
+                        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                       ),
                       const SizedBox(height: VxSpacing.md),
                       VxTextField(
@@ -216,6 +249,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                         error: state.visibleError('targetAudience'),
                         hint: 'Who has this problem?',
                         onChanged: (value) => state.onField('targetAudience', value),
+                        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                       ),
                       const SizedBox(height: VxSpacing.md),
                       VxTextField(
@@ -224,6 +258,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                         error: state.visibleError('revenueModel'),
                         hint: 'How will this make money?',
                         onChanged: (value) => state.onField('revenueModel', value),
+                        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                       ),
                       const SizedBox(height: VxSpacing.md),
                       Row(
@@ -237,6 +272,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                               hint: '85000',
                               keyboardType: TextInputType.number,
                               onChanged: (value) => state.onField('budget', value),
+                              onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                             ),
                           ),
                           const SizedBox(width: VxSpacing.md),
@@ -248,6 +284,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                               hint: '3',
                               keyboardType: TextInputType.number,
                               onChanged: (value) => state.onField('teamSize', value),
+                              onSubmitted: (_) => _submit(),
                             ),
                           ),
                         ],
@@ -264,6 +301,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                         label: 'Evaluate idea',
                         onPressed: _submit,
                         enabled: !state.isLoading,
+                        loading: state.isLoading,
                         icon: Icons.analytics_outlined,
                       ),
                       const SizedBox(height: VxSpacing.sm),
@@ -318,6 +356,9 @@ class _WhatIfPanelState extends State<_WhatIfPanel> {
   late int _team;
   double _price = 199;
   String _segment = segments.first;
+  int? _lastProjectionKey;
+  EvaluationResult? _lastBase;
+  WhatIfProjection? _lastProjection;
 
   @override
   void initState() {
@@ -340,12 +381,35 @@ class _WhatIfPanelState extends State<_WhatIfPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final base = ViabilityEngine.evaluate(
-      _input,
-      widget.companies,
-      widget.reviews,
+    // Both engines walk 25 companies / 150 reviews. Recompute only when an
+    // actual input changes — not on every ancestor rebuild or keystroke.
+    final input = _input;
+    final key = Object.hash(
+      identityHashCode(widget.companies),
+      identityHashCode(widget.reviews),
+      input.ideaName,
+      input.category,
+      input.problemStatement,
+      input.targetAudience,
+      input.revenueModel,
+      input.budget,
+      input.teamSize,
+      _budget,
+      _team,
+      _price,
+      _segment,
     );
-    final projection = ViabilityV2.project(_input, base.breakdown);
+    if (key != _lastProjectionKey || _lastBase == null || _lastProjection == null) {
+      final base = ViabilityEngine.evaluate(
+        input,
+        widget.companies,
+        widget.reviews,
+      );
+      _lastBase = base;
+      _lastProjection = ViabilityV2.project(input, base.breakdown);
+      _lastProjectionKey = key;
+    }
+    final projection = _lastProjection!;
     final positive = projection.delta >= 0;
 
     return VxTonalCard(
@@ -354,7 +418,7 @@ class _WhatIfPanelState extends State<_WhatIfPanel> {
         children: [
           VxSectionHeader(
             title: 'Live what-if lab',
-            subtitle: 'Drag a lever — the projection updates instantly, offline',
+            subtitle: 'Preview alternatives offline — the saved verdict never changes',
             icon: Icons.tune,
           ),
           const SizedBox(height: VxSpacing.md),
@@ -411,7 +475,7 @@ class _WhatIfPanelState extends State<_WhatIfPanel> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Projected score',
+                      Text('Live projection (not saved)',
                           style: Theme.of(context).textTheme.labelSmall),
                       Text('${projection.score.round()} / 100',
                           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -432,7 +496,14 @@ class _WhatIfPanelState extends State<_WhatIfPanel> {
             ),
           ),
           const SizedBox(height: VxSpacing.xs),
-          Text(projection.note, style: Theme.of(context).textTheme.labelSmall),
+          Text(
+            '${projection.note} · Saved baseline: '
+            '${_lastBase!.breakdown.viability.round()} / 100 '
+            '(${_lastBase!.verdict})',
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: VxTokens.muted(context),
+                ),
+          ),
         ],
       ),
     );

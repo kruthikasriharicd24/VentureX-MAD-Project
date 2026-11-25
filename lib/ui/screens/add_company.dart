@@ -54,15 +54,22 @@ class _AddCompanyScreenState extends State<AddCompanyScreen> {
     if (_error('name') != null ||
         _error('description') != null ||
         _error('website') != null) {
+      setState(() =>
+          _submitError = 'Check the highlighted fields and try again.');
       return;
     }
     setState(() => _loading = true);
-    final error = await context.read<AppState>().addCompany(
-          name: _nameController.text,
-          category: _category,
-          description: _descriptionController.text,
-          website: _websiteController.text,
-        );
+    String? error;
+    try {
+      error = await context.read<AppState>().addCompany(
+            name: _nameController.text,
+            category: _category,
+            description: _descriptionController.text,
+            website: _websiteController.text,
+          );
+    } catch (_) {
+      error = 'Could not save the company right now. Please try again.';
+    }
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -136,6 +143,7 @@ class _AddCompanyScreenState extends State<AddCompanyScreen> {
                           prefixIcon: Icons.business_outlined,
                           onChanged: (_) =>
                               setState(() => _touched.add('name')),
+                          onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                         ),
                         const SizedBox(height: VxTokens.spaceMd),
                         DropdownButtonFormField<String>(
@@ -172,6 +180,7 @@ class _AddCompanyScreenState extends State<AddCompanyScreen> {
                           maxLines: 5,
                           onChanged: (_) =>
                               setState(() => _touched.add('description')),
+                          onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                         ),
                         const SizedBox(height: VxTokens.spaceMd),
                         VxTextField(

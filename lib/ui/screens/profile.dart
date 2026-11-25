@@ -14,48 +14,63 @@ import 'package:venturex/ui/widgets/design.dart';
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
+  void _showFailure(BuildContext context, String message) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: VxColors.negative),
+    );
+  }
+
   Future<void> _runDemo(BuildContext context) async {
     final app = context.read<AppState>();
     final evaluator = context.read<EvaluationState>();
     evaluator.loadDemoIdea();
-    await app.setDemoMode(true);
-    if (!context.mounted) return;
-    final form = IdeaFormState.demo;
-    final id = await app.evaluate(
-      ideaName: form.ideaName,
-      category: form.category,
-      problemStatement: form.problemStatement,
-      targetAudience: form.targetAudience,
-      revenueModel: form.revenueModel,
-      budget: 85000,
-      teamSize: 3,
-    );
+    int? id;
+    try {
+      await app.setDemoMode(true);
+      final form = IdeaFormState.demo;
+      id = await app.evaluate(
+        ideaName: form.ideaName,
+        category: form.category,
+        problemStatement: form.problemStatement,
+        targetAudience: form.targetAudience,
+        revenueModel: form.revenueModel,
+        budget: 85000,
+        teamSize: 3,
+      );
+    } catch (_) {
+      id = null;
+    }
     if (!context.mounted) return;
     if (id != null) {
       context.go(VxRoutes.ideaResult(id));
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not run the demo evaluation.'),
-          backgroundColor: VxColors.negative,
-        ),
-      );
+      _showFailure(context, 'Could not run the demo evaluation.');
     }
   }
 
   Future<void> _openSample(BuildContext context) async {
     final app = context.read<AppState>();
-    final evaluator = context.read<EvaluationState>();
-    evaluator.loadDemoIdea();
-    await app.setDemoMode(true);
-    if (!context.mounted) return;
-    context.go(VxRoutes.evaluate);
+    context.read<EvaluationState>().loadDemoIdea();
+    try {
+      await app.setDemoMode(true);
+    } catch (_) {
+      if (context.mounted) _showFailure(context, 'Could not enable demo mode.');
+      return;
+    }
+    if (context.mounted) context.go(VxRoutes.evaluate);
   }
 
   Future<void> _logout(BuildContext context) async {
-    await context.read<AppState>().logout();
-    if (!context.mounted) return;
-    context.go(VxRoutes.login);
+    try {
+      await context.read<AppState>().logout();
+    } catch (_) {
+      if (context.mounted) {
+        _showFailure(context, 'Could not sign out. Please try again.');
+      }
+      return;
+    }
+    if (context.mounted) context.go(VxRoutes.login);
   }
 
   Future<void> _toggleBiometrics(BuildContext context, bool enabled) async {

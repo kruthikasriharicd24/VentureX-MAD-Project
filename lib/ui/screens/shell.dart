@@ -50,17 +50,12 @@ class MainShell extends StatelessWidget {
     final index = _index;
     final wide = MediaQuery.sizeOf(context).width >= 840;
 
+    // Never hijack predictive back: a detail screen must pop to its parent,
+    // not teleport to Home. The shell stays transparent to system navigation.
     return PopScope<dynamic>(
       canPop: true,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop && index != 0) {
-          // Predictive back returns to the stable home tab from a tab change.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (context.mounted && _index == index) context.go(VxRoutes.home);
-          });
-        }
-      },
       child: Scaffold(
+        appBar: _WorkspaceAppBar(location: location),
         body: wide
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -116,16 +111,180 @@ class MainShell extends StatelessWidget {
             : child,
         bottomNavigationBar: wide
             ? null
-            : NavigationBar(
-                selectedIndex: index > 4 ? 0 : index,
-                onDestinationSelected: (selected) {
-                  if (selected != index) context.go(_routes[selected]);
-                },
-                destinations: _destinations,
+            : SafeArea(
+                top: false,
+                child: Container(
+                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(
+                      color: VxTokens.outline(context).withValues(alpha: 0.35),
+                    ),
+                    boxShadow: VxElevation.soft,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: NavigationBar(
+                    backgroundColor: Colors.transparent,
+                    elevation: 0,
+                    selectedIndex: index > 4 ? 0 : index,
+                    onDestinationSelected: (selected) {
+                      if (selected != index) context.go(_routes[selected]);
+                    },
+                    destinations: _destinations,
+                  ),
+                ),
               ),
       ),
     );
   }
+}
+
+/// A persistent command bar makes every workspace screen feel like one
+/// professional product instead of a stack of independent Material pages.
+class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _WorkspaceAppBar({required this.location});
+
+  final String location;
+
+  (String, String) get _heading {
+    if (location.startsWith(VxRoutes.companies)) {
+      final detail = RegExp(r'^/companies/\d+').hasMatch(location);
+      return detail
+          ? ('Company intelligence', 'Evidence behind the recommendation')
+          : ('Company directory', '25 local profiles · 150 local reviews');
+    }
+    if (location.startsWith(VxRoutes.evaluate)) {
+      return ('Idea evaluator', 'Classical scoring, fully explainable');
+    }
+    if (location.startsWith(VxRoutes.history) ||
+        location.startsWith('/result/') ||
+        location.startsWith('/idea/') ||
+        location.startsWith('/compare/')) {
+      return ('Decision history', 'Compare and revisit your verdicts');
+    }
+    if (location.startsWith(VxRoutes.profile)) {
+      return ('Founder workspace', 'Preferences, privacy and demo tools');
+    }
+    return ('Overview', 'Your local founder command centre');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final scheme = Theme.of(context).colorScheme;
+    final heading = _heading;
+    final initials = (app.user?.displayName ?? 'VentureX')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .take(2)
+        .map((word) => word.isEmpty ? '' : word[0].toUpperCase())
+        .join();
+
+    return AppBar(
+      automaticallyImplyLeading: false,
+      toolbarHeight: 78,
+      surfaceTintColor: Colors.transparent,
+      title: Row(
+        children: [
+          const BrandMark(size: 40),
+          const SizedBox(width: VxSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  heading.$1,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  heading.$2,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: VxTokens.muted(context),
+                      ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        Semantics(
+          label: 'Local only',
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: VxColors.positive.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(VxRadius.pill),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: const BoxDecoration(
+                    color: VxColors.positiveBright,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'LOCAL',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: VxColors.positive,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: VxSpacing.sm),
+        IconButton(
+          tooltip: 'Search companies',
+          icon: const Icon(Icons.search_rounded),
+          onPressed: () => context.go(VxRoutes.companies),
+        ),
+        const SizedBox(width: VxSpacing.xs),
+        Padding(
+          padding: const EdgeInsets.only(right: VxSpacing.md),
+          child: CircleAvatar(
+            radius: 18,
+            backgroundColor: scheme.primaryContainer,
+            child: Text(
+              initials.isEmpty ? 'V' : initials,
+              style: TextStyle(
+                color: scheme.onPrimaryContainer,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ),
+      ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Container(
+          height: 1,
+          color: VxTokens.outline(context).withValues(alpha: 0.45),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Size get preferredSize => const Size.fromHeight(79);
 }
 
 class _ContextPane extends StatelessWidget {

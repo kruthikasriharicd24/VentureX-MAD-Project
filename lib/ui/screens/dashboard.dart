@@ -111,6 +111,7 @@ class DashboardScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  _decisionDesk(context, data, topCategory),
                   _metrics(data, wide),
                   if (wide)
                     Row(
@@ -152,6 +153,124 @@ class DashboardScreen extends StatelessWidget {
     return updated == null
         ? base
         : '$base\nAnalytics last updated: $updated';
+  }
+
+  /// A single, glanceable decision brief. It replaces the old "stats first"
+  /// homepage with a product-grade command centre that leads with the answer.
+  Widget _decisionDesk(
+    BuildContext context,
+    DashboardData data,
+    CategoryTrend? topCategory,
+  ) {
+    final score = data.averageViability.round().clamp(0, 100);
+    final positive = data.sentimentMomentum >= 0;
+    final verdict = score >= 70 ? 'GO' : score >= 50 ? 'TWEAK' : 'RECONSIDER';
+    final verdictColor = score >= 70
+        ? VxColors.positive
+        : score >= 50
+            ? VxColors.warning
+            : VxColors.negative;
+
+    return VxTonalCard(
+      padding: const EdgeInsets.all(VxTokens.spaceLg),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 108,
+            height: 108,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                CircularProgressIndicator(
+                  value: score / 100,
+                  strokeWidth: 9,
+                  backgroundColor:
+                      verdictColor.withValues(alpha: 0.14),
+                  valueColor: AlwaysStoppedAnimation<Color>(verdictColor),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$score',
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w900),
+                    ),
+                    Text('AVG SCORE',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: VxTokens.muted(context),
+                              letterSpacing: 0.8,
+                            )),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: VxTokens.spaceLg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text('Decision desk',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            )),
+                    const SizedBox(width: VxTokens.spaceSm),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: verdictColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(VxRadius.pill),
+                      ),
+                      child: Text(
+                        verdict,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: verdictColor,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.8,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: VxTokens.spaceSm),
+                Text(
+                  'Your ${data.evaluationCount} saved ideas average $score / 100. '
+                  'Evidence comes from ${data.totalReviews} local reviews — '
+                  'nothing is fetched from the network.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: VxTokens.muted(context),
+                      ),
+                ),
+                const SizedBox(height: VxTokens.spaceMd),
+                Wrap(
+                  spacing: VxTokens.spaceSm,
+                  runSpacing: VxTokens.spaceSm,
+                  children: [
+                    VxSentimentPill(
+                      label: topCategory == null
+                          ? 'No category signal'
+                          : '${topCategory.category} strongest',
+                      score: topCategory?.averageSentiment ?? 0,
+                    ),
+                    VxSentimentPill(
+                      label: positive ? 'Momentum rising' : 'Momentum cooling',
+                      score: data.sentimentMomentum,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _metrics(DashboardData data, bool wide) {

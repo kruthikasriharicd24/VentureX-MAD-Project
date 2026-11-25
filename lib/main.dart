@@ -45,11 +45,12 @@ Future<void> main() async {
   );
 
   final app = AppState(repository, settings: settings);
-  await app.initialize();
-
   final analytics = AnalyticsCoordinator(settings);
-  await analytics.initialize();
 
+  // Paint the branded splash before seeding SQLite. A first launch can insert
+  // 181 rows on a slow emulator; blocking runApp on that work looked like a
+  // hung app. The router now holds the splash until initialize() completes and
+  // the splash offers a retry if the local database cannot be opened.
   runApp(VentureXApp(
     app: app,
     settings: settings,
@@ -57,6 +58,12 @@ Future<void> main() async {
     analytics: analytics,
     biometrics: biometrics,
   ));
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    // Finish local startup before WorkManager can touch the same SQLite file;
+    // a background isolate opening a locked database made cold starts stall.
+    await app.initialize();
+    analytics.initialize().catchError((Object _) {});
+  });
 }
 
 class VentureXApp extends StatefulWidget {

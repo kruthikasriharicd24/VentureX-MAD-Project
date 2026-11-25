@@ -58,17 +58,25 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
   Future<void> _submit() async {
     final state = context.read<ReviewState>();
     state.revealAllErrors();
-    if (!state.isValid) return;
+    if (!state.isValid) {
+      state.setSubmitError('Check the highlighted fields and try again.');
+      return;
+    }
     state.setLoading(true);
     state.setSubmitError(null);
-    final error = await context.read<AppState>().saveReview(
-          reviewId: state.reviewId,
-          companyId: state.companyId,
-          rating: state.rating,
-          title: state.title,
-          text: state.text,
-          aspects: state.aspects,
-        );
+    String? error;
+    try {
+      error = await context.read<AppState>().saveReview(
+            reviewId: state.reviewId,
+            companyId: state.companyId,
+            rating: state.rating,
+            title: state.title,
+            text: state.text,
+            aspects: state.aspects,
+          );
+    } catch (_) {
+      error = 'Could not save the review right now. Please try again.';
+    }
     if (!mounted) return;
     state.setLoading(false);
     if (error != null) {
@@ -160,6 +168,7 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
                   label: 'Review title',
                   controller: _titleController,
                   onChanged: state.setTitle,
+                  onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                   error: state.visibleError('title'),
                   hint: 'Sum up your experience',
                   maxLength: 80,
@@ -244,6 +253,7 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
             label: widget.reviewId == 0 ? 'Publish review' : 'Save changes',
             onPressed: _submit,
             enabled: !state.isLoading,
+            loading: state.isLoading,
             icon: Icons.save,
           ),
           const SizedBox(height: VxSpacing.lg),

@@ -6,7 +6,7 @@ VentureX uses a hand-built Material 3 design system in `lib/core/designsystem/`.
 
 - **Tokens** (`tokens.dart`) — spacing, touch targets, content width, semantic colors, verdict/sentiment color mapping, and a type scale that respects the user's 200% font setting.
 - **Shapes** (`shapes.dart`) — shared radius language, soft/lifted shadows, tonal/outlined/accent surfaces.
-- **Motion** (`motion.dart`) — short durations, bounded entrances, staggered cards, animated page switches, and one-shot haptic verdict reveals. Nothing repeats forever, so screenshots and widget tests settle deterministically.
+- **Motion** (`motion.dart`) — short durations, bounded entrances, staggered cards, animated page switches, and one-shot haptic verdict reveals. Stagger delays are baked into a single finite `Interval`, so no timers can outlive a screen and screenshots/widget tests settle deterministically.
 - **Typography** — Roboto with platform fallbacks; no bundled font because no offline-licensed asset is available in the project. The default scale is tuned for dense evidence without clamping text scaling.
 
 ## Components
@@ -47,3 +47,13 @@ A three-page animated onboarding story (`/onboarding`) explains Discover → Eva
 - Compare renders both ideas on one radar; `VxCompare` inverts competition saturation so a larger polygon always means a stronger opportunity.
 - Company detail has a bookmark action and Home has a Watchlist section with stable keys and quick removal.
 - Dashboard uses `context.select` over a cached `DashboardData`; watchlist changes rebuild only the affected list, not the whole app.
+
+## Input and navigation hardening
+
+- Every form field exposes `onSubmitted` and advances focus with `TextInputAction.next`; the last field submits. No form traps the keyboard on a dead action.
+- Auth, add-company, review, profile and evaluator submissions show inline errors, disable the submit button while awaited, and always clear the loading latch in a `try/catch`.
+- Demo mode hydrates the evaluator fields from persisted settings, and the what-if panel labels its live projection separately from the saved baseline.
+- `MainShell` keeps a persistent workspace app bar and a floating rounded navigation bar; `PopScope` is transparent so system back pops detail screens instead of teleporting to Home.
+- First-launch work is one SQLite transaction with three multi-row inserts; all reads inside it use the transaction executor, so the outer connection never reports a lock. Seed passwords and review sentiment are pre-computed at build time.
+- The branded splash paints first, then holds routing until `AppState.initialize()` finishes. A failed local open shows an inline message with **Retry**, and concurrent retries share one future.
+- WorkManager is registered only after initialization completes and checks a workspace-ready flag; queued tasks from older installs cannot open SQLite during startup.

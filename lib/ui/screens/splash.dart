@@ -10,6 +10,33 @@ import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
 
+/// Nullable lookups via `Provider.of<AppState?>` do not match a concrete
+/// `ChangeNotifierProvider<AppState>`; use a typed read with a safe fallback so
+/// isolated widget tests still work without a provider above the splash.
+AppState? _watchApp(BuildContext context) {
+  try {
+    return context.watch<AppState>();
+  } on ProviderNotFoundException {
+    return null;
+  }
+}
+
+AppState? _readApp(BuildContext context) {
+  try {
+    return context.read<AppState>();
+  } on ProviderNotFoundException {
+    return null;
+  }
+}
+
+SettingsStore? _readSettings(BuildContext context) {
+  try {
+    return context.read<SettingsStore>();
+  } on ProviderNotFoundException {
+    return null;
+  }
+}
+
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -21,19 +48,40 @@ class _SplashScreenState extends State<SplashScreen> {
   static const Duration _hold = Duration(milliseconds: 1150);
 
   Timer? _timer;
+  AppState? _app;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _timer = Timer(_hold, _routeOnwards);
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final app = _readApp(context);
+    if (identical(_app, app)) return;
+    _app?.removeListener(_onAppChanged);
+    _app = app;
+    _app?.addListener(_onAppChanged);
+    _maybeStartTimer();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _app?.removeListener(_onAppChanged);
     super.dispose();
+  }
+
+  void _onAppChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _maybeStartTimer();
+  }
+
+  void _maybeStartTimer() {
+    if (_timer != null) return;
+    final app = _app;
+    // Without a provider (isolated widget tests) the old finite hold still
+    // applies. With a provider, wait for local initialization and never route
+    // on the error latch — that state gets a visible retry button instead.
+    if (app != null && !app.initialized) return;
+    _timer = Timer(_hold, _routeOnwards);
   }
 
   void _routeOnwards() {
@@ -43,8 +91,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
     // Nullable provider lookups give a safe fallback when splash is shown in
     // isolation (for example, in a widget test without a MultiProvider).
-    final app = Provider.of<AppState?>(context, listen: false);
-    final settings = Provider.of<SettingsStore?>(context, listen: false);
+    final app = _readApp(context);
+    final settings = _readSettings(context);
+    if (app != null && !app.initialized) return;
     if (app?.isSignedIn ?? false) {
       router.go(VxRoutes.home);
       return;
@@ -55,6 +104,8 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final app = _watchApp(context);
+    final error = app?.initializationError;
     return Scaffold(
       body: Container(
         width: double.infinity,
@@ -108,7 +159,27 @@ class _SplashScreenState extends State<SplashScreen> {
                       ?.copyWith(color: Colors.white.withValues(alpha: 0.82)),
                 ),
                 const SizedBox(height: VxSpacing.md),
-                const _SplashProgress(),
+                if (error != null) ...[
+                  Text(
+                    error,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: Colors.white.withValues(alpha: 0.9)),
+                  ),
+                  const SizedBox(height: VxSpacing.sm),
+                  FilledButton.icon(
+                    onPressed: () => app!.initialize(),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: VxColors.primary,
+                    ),
+                  ),
+                ] else
+                  const _SplashProgress(),
               ],
             ),
             Positioned(

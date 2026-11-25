@@ -5,10 +5,10 @@ These checks were run from the project root on Windows/PowerShell after the fina
 ## 1. Manifest sources
 
 ```powershell
-Select-String -Path 'android\app\src\main\AndroidManifest.xml','android\app\src\debug\AndroidManifest.xml','android\app\src\profile\AndroidManifest.xml' -Pattern 'INTERNET'
+Select-String -Path 'android\app\src\main\AndroidManifest.xml','android\app\src\debug\AndroidManifest.xml','android\app\src\profile\AndroidManifest.xml' -Pattern '<uses-permission[^>]*INTERNET'
 ```
 
-Result: **no output**. No manifest declares `android.permission.INTERNET`.
+Result: **no output**. No manifest declares `android.permission.INTERNET`; the only textual mentions are offline-assurance comments in the debug/profile manifests.
 
 ## 2. Built APK permissions
 
@@ -16,7 +16,7 @@ Result: **no output**. No manifest declares `android.permission.INTERNET`.
 & 'C:\Users\Srihari\AppData\Local\Android\Sdk\build-tools\36.0.0\aapt.exe' dump permissions 'build\app\outputs\flutter-apk\app-debug.apk'
 ```
 
-Result includes `USE_BIOMETRIC`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` and the WorkManager-contributed `ACCESS_NETWORK_STATE`, but **no `android.permission.INTERNET`**. `ACCESS_NETWORK_STATE` is observed only for WorkManager scheduling; no VentureX Dart or Kotlin code opens a socket, URL connection or HTTP client.
+Result includes `USE_BIOMETRIC`/`USE_FINGERPRINT`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`/`FOREGROUND_SERVICE_SHORT_SERVICE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, the WorkManager receiver permission and the WorkManager-contributed `ACCESS_NETWORK_STATE`, but **no `android.permission.INTERNET`**. `ACCESS_NETWORK_STATE` is observed only for WorkManager scheduling; no VentureX Dart or Kotlin code opens a socket, URL connection or HTTP client.
 
 ## 3. Package manifest
 
