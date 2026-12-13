@@ -1,0 +1,18 @@
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - web/**
+    - "test - Copy/**"
+  errors:
+    # Flutter 3.50 still ships the Material library but labels the import as
+    # deprecated in favour of the separate material_ui package. The app uses the
+    # bundled library intentionally; keep analysis focused on real defects.
+    deprecated_member_use: ignore
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    avoid_print: false
+    prefer_const_constructors: false
+    prefer_final_fields: false
