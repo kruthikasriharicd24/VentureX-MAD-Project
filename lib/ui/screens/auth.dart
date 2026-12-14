@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:venturex/core/config.dart';
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/core/validator.dart';
@@ -113,20 +114,28 @@ class _AuthScreenState extends State<AuthScreen> {
                   ],
                   VxEnter(
                     child: VxHero(
-                      eyebrow: 'VENTUREX · PRIVATE WORKSPACE',
+                      eyebrow: VxConfig.isCloudConfigured
+                          ? 'VENTUREX · CLOUD WORKSPACE'
+                          : 'VENTUREX · PRIVATE WORKSPACE',
                       title: widget.isRegister
                           ? 'Create your account'
                           : 'Welcome back',
                       subtitle: widget.isRegister
-                          ? 'Your data stays on this device, always.'
-                          : 'Your private founder workspace, ready when you are.',
+                          ? (VxConfig.isCloudConfigured
+                              ? 'Publish ideas and collect real feedback from the community.'
+                              : 'Your data stays on this device, always.')
+                          : (VxConfig.isCloudConfigured
+                              ? 'Your founder workspace, connected to the community.'
+                              : 'Your private founder workspace, ready when you are.'),
                       child: Row(
                         children: [
                           const BrandMark(size: 36),
                           const SizedBox(width: VxSpacing.sm),
                           Expanded(
                             child: Text(
-                              'OFFLINE  •  EXPLAINABLE  •  ON-DEVICE',
+                              VxConfig.isCloudConfigured
+                                  ? 'COMMUNITY  •  EXPLAINABLE  •  CONNECTED'
+                                  : 'OFFLINE  •  EXPLAINABLE  •  ON-DEVICE',
                               style: Theme.of(context)
                                   .textTheme
                                   .labelSmall
@@ -233,7 +242,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ],
                     ),
                   ),
-                  if (!widget.isRegister) ...[
+                  if (!widget.isRegister && !VxConfig.isCloudConfigured) ...[
                     const SizedBox(height: VxSpacing.md),
                     VxTonalCard(
                       color: scheme.primaryContainer,
@@ -356,8 +365,13 @@ class _AuthBrandPanel extends StatelessWidget {
     final features = [
       ('01', 'Signal, not guesswork',
           'Review sentiment and aspects become one explainable score.'),
-      ('02', 'Nothing leaves the device',
-          'No account sync, no cloud model, no internet permission.'),
+      ('02',
+          VxConfig.isCloudConfigured
+              ? 'Connected by design'
+              : 'Nothing leaves the device',
+          VxConfig.isCloudConfigured
+              ? 'Supabase Auth, Storage and Realtime keep every screen in sync.'
+              : 'No account sync, no cloud model, no internet permission.'),
       ('03', 'Decisions you can defend',
           'See competitors, sensitivities and confidence before you commit.'),
     ];
@@ -369,25 +383,20 @@ class _AuthBrandPanel extends StatelessWidget {
           Positioned(
             right: compact ? -90 : -160,
             top: compact ? -130 : -200,
-            child: Container(
-              width: compact ? 280 : 460,
-              height: compact ? 280 : 460,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.07),
-                shape: BoxShape.circle,
-              ),
+            child: VxBotanical(
+              size: compact ? 280 : 460,
+              color: Colors.white,
+              opacity: 0.12,
+              mirrored: true,
             ),
           ),
           Positioned(
             left: compact ? -100 : -180,
             bottom: compact ? -160 : -240,
-            child: Container(
-              width: compact ? 300 : 520,
-              height: compact ? 300 : 520,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.05),
-                shape: BoxShape.circle,
-              ),
+            child: VxBotanical(
+              size: compact ? 300 : 520,
+              color: Colors.white,
+              opacity: 0.08,
             ),
           ),
           Padding(
@@ -426,8 +435,9 @@ class _AuthBrandPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: VxSpacing.md),
                 Text(
-                  'A private decision desk for founders who would rather show '
-                  'the evidence than trust a black box.',
+                  VxConfig.isCloudConfigured
+                      ? 'A connected decision desk for founders who would rather show the evidence than trust a black box.'
+                      : 'A private decision desk for founders who would rather show the evidence than trust a black box.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Colors.white.withValues(alpha: 0.78),
                       ),
@@ -447,7 +457,7 @@ class _AuthBrandPanel extends StatelessWidget {
                                 .textTheme
                                 .labelLarge
                                 ?.copyWith(
-                                  color: const Color(0xFFFDE68A),
+                                  color: VxColors.warningBright,
                                   fontWeight: FontWeight.w900,
                                 ),
                           ),
@@ -484,8 +494,10 @@ class _AuthBrandPanel extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: VxSpacing.lg),
-                  const VxSentimentPill(
-                    label: '100% ON-DEVICE',
+                  VxSentimentPill(
+                    label: VxConfig.isCloudConfigured
+                        ? 'CLOUD WORKSPACE'
+                        : '100% ON-DEVICE',
                     icon: Icons.lock_outline,
                     color: Colors.white,
                   ),

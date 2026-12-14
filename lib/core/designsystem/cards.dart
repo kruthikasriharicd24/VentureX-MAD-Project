@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:venturex/core/designsystem/botanical.dart';
 import 'package:venturex/core/designsystem/motion.dart';
 import 'package:venturex/core/designsystem/shapes.dart';
 import 'package:venturex/core/designsystem/tokens.dart';
@@ -37,14 +38,23 @@ class VxHero extends StatelessWidget {
       child: Stack(
         children: [
           Positioned(
-            right: -56,
-            top: -78,
-            child: _Orb(size: 190, opacity: 0.16),
+            right: -18,
+            top: -10,
+            child: VxBotanical(
+              size: 210,
+              color: Colors.white,
+              opacity: 0.26,
+              mirrored: true,
+            ),
           ),
           Positioned(
-            left: -74,
-            bottom: -116,
-            child: _Orb(size: 230, opacity: 0.10),
+            left: -58,
+            bottom: -78,
+            child: VxBotanical(
+              size: 230,
+              color: Colors.white,
+              opacity: 0.13,
+            ),
           ),
           Padding(
             padding: const EdgeInsets.all(VxTokens.spaceLg),
@@ -86,23 +96,6 @@ class VxHero extends StatelessWidget {
   }
 }
 
-class _Orb extends StatelessWidget {
-  const _Orb({required this.size, required this.opacity});
-
-  final double size;
-  final double opacity;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: opacity),
-          shape: BoxShape.circle,
-        ),
-      );
-}
-
 /// Tonal card with a soft translucent fill and an optional glass blur.
 class VxTonalCard extends StatelessWidget {
   const VxTonalCard({
@@ -133,7 +126,9 @@ class VxTonalCard extends StatelessWidget {
         borderRadius: VxRadius.lgAll,
         border: border ?? Border.all(color: VxTokens.outline(context)),
       ),
-      child: child,
+      // ListTile/SwitchListTile paint ink on the nearest Material ancestor.
+      // Keep that Material inside this decorated (and therefore hiding) card.
+      child: Material(type: MaterialType.transparency, child: child),
     );
     if (onTap == null) return content;
     return Material(

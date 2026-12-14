@@ -26,13 +26,15 @@ class VxPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null && !loading;
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = enabled ? VxTokens.onBrand(context) : scheme.onSurface;
     final content = Container(
       width: expand ? double.infinity : null,
       height: VxTokens.hitTarget,
       decoration: BoxDecoration(
         gradient: enabled
             ? brush
-            : const LinearGradient(colors: [Color(0xFFCBD5E1), Color(0xFF94A3B8)]),
+            : const LinearGradient(colors: [VxColors.beige, VxColors.stone]),
         borderRadius: VxRadius.mdAll,
         boxShadow: enabled ? VxElevation.tinted(VxColors.primary) : null,
       ),
@@ -46,23 +48,23 @@ class VxPrimaryButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (loading)
-                  const SizedBox(
+                  SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
-                      color: Colors.white,
+                      color: foreground,
                     ),
                   )
                 else if (icon != null)
-                  Icon(icon, color: Colors.white, size: 19),
+                  Icon(icon, color: foreground, size: 19),
                 const SizedBox(width: VxTokens.spaceXs),
                 Text(
                   label,
                   style: Theme.of(context)
                       .textTheme
                       .labelLarge
-                      ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                      ?.copyWith(color: foreground, fontWeight: FontWeight.w600),
                 ),
               ],
             ),

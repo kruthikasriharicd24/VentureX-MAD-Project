@@ -166,7 +166,7 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
             eyebrow: 'Directory',
             title: 'Company directory',
             subtitle: '$count ${count == 1 ? 'company' : 'companies'} '
-                'with local review insights',
+                'with community review insights',
             child: VxSearchField(
               controller: _searchController,
               hint: 'Search companies or categories',

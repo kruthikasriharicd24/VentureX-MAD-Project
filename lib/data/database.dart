@@ -519,6 +519,14 @@ class AppDatabase {
   Future<int> insertEvaluation(EvaluationEntity entity) =>
       db.insert('idea_evaluations', entity.toMap()..remove('id'));
 
+  /// Re-inserts an evaluation with its original id so undo restores the exact
+  /// row that was deleted rather than creating a lookalike with a new id.
+  Future<int> restoreEvaluation(EvaluationEntity entity) => db.insert(
+        'idea_evaluations',
+        entity.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+
   Future<int> deleteEvaluation(int id, int userId) => db.delete('idea_evaluations',
       where: 'id = ? AND user_id = ?', whereArgs: [id, userId]);
 

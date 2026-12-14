@@ -129,7 +129,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 VxHero(
-                  eyebrow: '100% ON-DEVICE',
+                  eyebrow: 'TRANSPARENT SCORING',
                   title: 'Evaluate your idea',
                   subtitle:
                       'A transparent score from sentiment, aspects, TF-IDF and your inputs.',
@@ -138,26 +138,38 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
+                          color: Colors.white
+                              .withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(Icons.lightbulb_outline,
+                        child: Icon(Icons.lightbulb_outline,
                             color: Colors.white),
                       ),
                       const Spacer(),
-                      const Text('EXPLAINABLE • OFFLINE',
+                      Flexible(
+                        child: Text(
+                          'EXPLAINABLE • EVIDENCE-BASED',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: Colors.white70,
+                              color: Colors.white
+                                  .withValues(alpha: 0.7),
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: 0.8)),
+                              letterSpacing: 0.8),
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: VxSpacing.md),
                 VxStepProgress(
                   steps: const ['Idea', 'Inputs', 'What-if', 'Verdict'],
-                  current: 1,
+                  current: state.isValid
+                      ? 3
+                      : state.touched.isNotEmpty
+                          ? 2
+                          : 1,
                 ),
                 if (app.demoMode) ...[
                   const SizedBox(height: VxSpacing.md),
@@ -306,7 +318,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                       ),
                       const SizedBox(height: VxSpacing.sm),
                       Text(
-                        'No AI, no internet — just transparent rules you can inspect.',
+                        'No black box — just transparent rules you can inspect.',
                         textAlign: TextAlign.center,
                         style: Theme.of(context)
                             .textTheme
@@ -418,7 +430,7 @@ class _WhatIfPanelState extends State<_WhatIfPanel> {
         children: [
           VxSectionHeader(
             title: 'Live what-if lab',
-            subtitle: 'Preview alternatives offline — the saved verdict never changes',
+            subtitle: 'Preview alternatives — the saved verdict never changes',
             icon: Icons.tune,
           ),
           const SizedBox(height: VxSpacing.md),

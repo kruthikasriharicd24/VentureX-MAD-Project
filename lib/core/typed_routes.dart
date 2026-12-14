@@ -6,6 +6,7 @@ import 'package:venturex/ui/screens/auth.dart';
 import 'package:venturex/ui/screens/compare.dart';
 import 'package:venturex/ui/screens/company_detail.dart';
 import 'package:venturex/ui/screens/dashboard.dart';
+import 'package:venturex/ui/screens/discovery.dart';
 import 'package:venturex/ui/screens/evaluate.dart';
 import 'package:venturex/ui/screens/history.dart';
 import 'package:venturex/ui/screens/onboarding.dart';
@@ -68,6 +69,17 @@ final class VxHomeRoute extends VxTypedRoute {
   static const String routePath = '/';
   @override
   String get path => VxHomeRoute.routePath;
+  @override
+  Widget build(GoRouterState state) => const DiscoveryScreen();
+}
+
+/// The preserved local evaluator workspace remains reachable separately so
+/// its charts and history do not replace the new discovery home.
+final class VxDashboardRoute extends VxTypedRoute {
+  const VxDashboardRoute();
+  static const String routePath = '/dashboard';
+  @override
+  String get path => VxDashboardRoute.routePath;
   @override
   Widget build(GoRouterState state) => const DashboardScreen();
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:venturex/core/settings_store.dart';
+import 'package:venturex/core/supabase_service.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/data/repository.dart';
 import 'package:venturex/data/seed.dart';
@@ -13,10 +15,16 @@ import 'package:venturex/logic/viability_v2.dart';
 /// Application-wide controller. Owns the repository, session and all derived
 /// read models used by the screens.
 class AppState extends ChangeNotifier {
-  AppState(this.repository, {SettingsStore? settings}) : _settings = settings;
+  AppState(
+    this.repository, {
+    SettingsStore? settings,
+    SupabaseService? supabase,
+  })  : _settings = settings,
+        _supabase = supabase;
 
   final AppRepository repository;
   final SettingsStore? _settings;
+  final SupabaseService? _supabase;
 
   bool initialized = false;
   String? initializationError;
@@ -47,17 +55,43 @@ class AppState extends ChangeNotifier {
     initializationError = null;
     try {
       await repository.initialize();
-      user = await repository.currentUser;
+      final cloud = _supabase;
+      if (cloud != null && cloud.isReady) {
+        // Local SQLite stays available as a cache, but the signed-in identity
+        // comes from Supabase Auth whenever the cloud workspace is configured.
+        final authUser = cloud.client?.auth.currentUser;
+        user = authUser == null ? null : _fromAuthUser(authUser);
+      } else {
+        user = await repository.currentUser;
+      }
       demoMode = _settings?.demoMode.value ?? false;
       initialized = true;
     } catch (_) {
       initialized = false;
       initializationError =
-          'Could not open your local workspace. Check device storage and try again.';
+          'Could not open your workspace. Check your connection and try again.';
     }
   }
 
   bool get isSignedIn => user != null;
+
+  bool get isCloudSignedIn => _supabase?.isReady ?? false;
+
+  UserEntity _fromAuthUser(User authUser) {
+    final email = authUser.email ?? '';
+    final displayName = authUser.userMetadata?['display_name'] as String?;
+    return UserEntity(
+      id: authUser.id.hashCode,
+      email: email,
+      passwordHash: 'supabase-auth',
+      salt: '',
+      displayName: (displayName ?? email.split('@').first).trim().isEmpty
+          ? 'Founder'
+          : (displayName ?? email.split('@').first).trim(),
+      createdAt: DateTime.tryParse(authUser.createdAt)?.millisecondsSinceEpoch ??
+          DateTime.now().millisecondsSinceEpoch,
+    );
+  }
 
   Future<void> setDemoMode(bool value) async {
     demoMode = value;
@@ -230,6 +264,24 @@ class AppState extends ChangeNotifier {
 
   /// Returns null on success, otherwise the inline error to show the user.
   Future<String?> login(String email, String password) async {
+    final cloud = _supabase;
+    if (cloud != null && cloud.isReady) {
+      try {
+        final response = await cloud.client!.auth.signInWithPassword(
+          email: email.trim(),
+          password: password,
+        );
+        final authUser = response.user;
+        if (authUser == null) return 'Sign in failed. Check your details.';
+        user = _fromAuthUser(authUser);
+        notifyListeners();
+        return null;
+      } on AuthException catch (e) {
+        return e.message.isEmpty ? 'Could not sign in right now.' : e.message;
+      } catch (_) {
+        return 'Could not reach the cloud workspace. Check your connection.';
+      }
+    }
     final result = await repository.login(email, password);
     if (result.isOk) {
       user = result.value;
@@ -240,6 +292,28 @@ class AppState extends ChangeNotifier {
   }
 
   Future<String?> register(String name, String email, String password) async {
+    final cloud = _supabase;
+    if (cloud != null && cloud.isReady) {
+      try {
+        final response = await cloud.client!.auth.signUp(
+          email: email.trim(),
+          password: password,
+          data: {'display_name': name.trim()},
+        );
+        if (response.session == null) {
+          return 'Account created. Check your email to confirm, then sign in.';
+        }
+        final authUser = response.user;
+        if (authUser == null) return 'Could not create your account.';
+        user = _fromAuthUser(authUser);
+        notifyListeners();
+        return null;
+      } on AuthException catch (e) {
+        return e.message.isEmpty ? 'Could not create your account.' : e.message;
+      } catch (_) {
+        return 'Could not reach the cloud workspace. Check your connection.';
+      }
+    }
     final result = await repository.register(name, email, password);
     if (result.isOk) {
       user = result.value;
@@ -250,6 +324,8 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    final cloud = _supabase;
+    if (cloud != null && cloud.isReady) await cloud.signOut();
     await repository.logout();
     user = null;
     notifyListeners();
@@ -333,6 +409,13 @@ class AppState extends ChangeNotifier {
     final current = user;
     if (current == null) return;
     await repository.deleteEvaluation(current, id);
+    notifyListeners();
+  }
+
+  Future<void> restoreEvaluation(EvaluationEntity item) async {
+    final current = user;
+    if (current == null) return;
+    await repository.restoreEvaluation(current, item);
     notifyListeners();
   }
 }

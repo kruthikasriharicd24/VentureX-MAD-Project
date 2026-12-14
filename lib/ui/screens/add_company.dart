@@ -79,7 +79,7 @@ class _AddCompanyScreenState extends State<AddCompanyScreen> {
       context.pop();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Company added to your local directory'),
+          content: Text('Company added to the directory'),
           backgroundColor: VxColors.positive,
         ),
       );
@@ -101,7 +101,7 @@ class _AddCompanyScreenState extends State<AddCompanyScreen> {
                   VxHero(
                     eyebrow: 'Directory',
                     title: 'Grow the directory',
-                    subtitle: 'Entries are stored only on this device.',
+                    subtitle: 'Entries are added to the shared directory.',
                     child: Row(
                       children: [
                         Container(
@@ -115,7 +115,7 @@ class _AddCompanyScreenState extends State<AddCompanyScreen> {
                         ),
                         const SizedBox(width: VxTokens.spaceSm),
                         Text(
-                          'Local first',
+                          'Community directory',
                           style: Theme.of(context)
                               .textTheme
                               .labelLarge

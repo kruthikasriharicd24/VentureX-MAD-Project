@@ -1,0 +1,145 @@
+/// Cloud-facing read models. They are intentionally independent of SQLite rows
+/// so the same widgets can render either Supabase data or the labelled demo
+/// workspace without conditional UI code.
+class StartupIdea {
+  final String id;
+  final String title;
+  final String tagline;
+  final String description;
+  final String category;
+  final String problem;
+  final String solution;
+  final String targetAudience;
+  final List<String> features;
+  final String? imageUrl;
+  final String ownerId;
+  final String ownerName;
+  final double averageRating;
+  final int reviewCount;
+  final double sentiment;
+  final DateTime publishedAt;
+  final bool isSaved;
+
+  const StartupIdea({
+    required this.id,
+    required this.title,
+    required this.tagline,
+    required this.description,
+    required this.category,
+    required this.problem,
+    required this.solution,
+    required this.targetAudience,
+    this.features = const [],
+    this.imageUrl,
+    required this.ownerId,
+    required this.ownerName,
+    this.averageRating = 0,
+    this.reviewCount = 0,
+    this.sentiment = 0,
+    required this.publishedAt,
+    this.isSaved = false,
+  });
+
+  StartupIdea copyWith({
+    bool? isSaved,
+    double? averageRating,
+    int? reviewCount,
+  }) =>
+      StartupIdea(
+        id: id,
+        title: title,
+        tagline: tagline,
+        description: description,
+        category: category,
+        problem: problem,
+        solution: solution,
+        targetAudience: targetAudience,
+        features: features,
+        imageUrl: imageUrl,
+        ownerId: ownerId,
+        ownerName: ownerName,
+        averageRating: averageRating ?? this.averageRating,
+        reviewCount: reviewCount ?? this.reviewCount,
+        sentiment: sentiment,
+        publishedAt: publishedAt,
+        isSaved: isSaved ?? this.isSaved,
+      );
+}
+
+class StartupReview {
+  final String id;
+  final String ideaId;
+  final String authorId;
+  final String authorName;
+  final int rating;
+  final String title;
+  final String body;
+  final List<String> strengths;
+  final List<String> weaknesses;
+  final String suggestion;
+  final double sentiment;
+  final DateTime createdAt;
+
+  const StartupReview({
+    required this.id,
+    required this.ideaId,
+    required this.authorId,
+    required this.authorName,
+    required this.rating,
+    required this.title,
+    required this.body,
+    this.strengths = const [],
+    this.weaknesses = const [],
+    this.suggestion = '',
+    this.sentiment = 0,
+    required this.createdAt,
+  });
+}
+
+class AppNotification {
+  final String id;
+  final String title;
+  final String body;
+  final String type;
+  final bool isRead;
+  final DateTime createdAt;
+  final String? ideaId;
+
+  const AppNotification({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.type,
+    required this.isRead,
+    required this.createdAt,
+    this.ideaId,
+  });
+
+  AppNotification copyWith({bool? isRead}) => AppNotification(
+        id: id,
+        title: title,
+        body: body,
+        type: type,
+        isRead: isRead ?? this.isRead,
+        createdAt: createdAt,
+        ideaId: ideaId,
+      );
+}
+
+class CreatorAnalytics {
+  final int reviewCount;
+  final double averageRating;
+  final double averageSentiment;
+  final Map<String, int> aspects;
+  final int savedCount;
+  final int publishedCount;
+
+  const CreatorAnalytics({
+    this.reviewCount = 0,
+    this.averageRating = 0,
+    this.averageSentiment = 0,
+    this.aspects = const {},
+    this.savedCount = 0,
+    this.publishedCount = 0,
+  });
+}

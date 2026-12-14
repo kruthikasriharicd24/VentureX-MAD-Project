@@ -355,6 +355,15 @@ class AppRepository {
 
   Future<EvaluationEntity?> evaluation(int id) => _db.evaluationById(id);
 
+  /// Restores a deleted evaluation for its owner. Used by swipe-to-delete undo
+  /// so the write goes through the repository instead of touching the database
+  /// directly from the UI.
+  Future<void> restoreEvaluation(UserEntity user, EvaluationEntity item) async {
+    if (item.userId != user.id) return;
+    await _db.restoreEvaluation(item);
+    await refresh();
+  }
+
   Future<void> deleteEvaluation(UserEntity user, int id) async {
     await _db.deleteEvaluation(id, user.id);
     await refresh();

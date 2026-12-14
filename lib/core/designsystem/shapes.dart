@@ -29,7 +29,7 @@ class VxElevation {
 
   static const List<BoxShadow> soft = [
     BoxShadow(
-      color: Color(0x140F172A),
+      color: Color(0x1425251F),
       blurRadius: 18,
       offset: Offset(0, 8),
     ),
@@ -37,7 +37,7 @@ class VxElevation {
 
   static const List<BoxShadow> lifted = [
     BoxShadow(
-      color: Color(0x1F0F172A),
+      color: Color(0x1F25251F),
       blurRadius: 28,
       offset: Offset(0, 12),
     ),

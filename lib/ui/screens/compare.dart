@@ -56,7 +56,7 @@ class CompareScreen extends StatelessWidget {
                         ? 'Both ideas score the same — differentiate on execution.'
                         : '${winner.ideaName} leads by $difference points with a '
                             '${winner.verdict.toLowerCase()} verdict.',
-                    gradient: VxColors.coolGradient,
+                    gradient: VxColors.brandGradient,
                     child: VerdictPill(
                       label: winner.verdict,
                       color: VxColors.verdictColor(winner.verdict),

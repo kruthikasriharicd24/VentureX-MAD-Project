@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:venturex/core/config.dart';
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/core/settings_store.dart';
@@ -117,25 +118,20 @@ class _SplashScreenState extends State<SplashScreen> {
             Positioned(
               top: -140,
               right: -110,
-              child: Container(
-                width: 360,
-                height: 360,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.07),
-                  shape: BoxShape.circle,
-                ),
+              child: VxBotanical(
+                size: 360,
+                color: Colors.white,
+                opacity: 0.10,
+                mirrored: true,
               ),
             ),
             Positioned(
               bottom: -170,
               left: -120,
-              child: Container(
-                width: 420,
-                height: 420,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.05),
-                  shape: BoxShape.circle,
-                ),
+              child: VxBotanical(
+                size: 420,
+                color: Colors.white,
+                opacity: 0.07,
               ),
             ),
             VxStagger(
@@ -186,7 +182,9 @@ class _SplashScreenState extends State<SplashScreen> {
               bottom: 42,
               child: VxEnter(
                 child: Text(
-                  'OFFLINE  •  EXPLAINABLE  •  ON-DEVICE',
+                  VxConfig.isCloudConfigured
+                      ? 'CONNECTED  •  EXPLAINABLE  •  COMMUNITY'
+                      : 'OFFLINE  •  EXPLAINABLE  •  ON-DEVICE',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: Colors.white.withValues(alpha: 0.65),
                         letterSpacing: 1.6,

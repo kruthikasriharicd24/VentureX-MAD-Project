@@ -87,7 +87,7 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(widget.reviewId == 0
-            ? 'Review published locally'
+            ? 'Review published'
             : 'Review updated'),
         backgroundColor: VxColors.positive,
       ),
@@ -113,9 +113,9 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
         padding: const EdgeInsets.all(VxSpacing.md),
         children: [
           VxHero(
-            eyebrow: 'LOCAL REVIEW',
+            eyebrow: 'COMMUNITY REVIEW',
             title: company.isEmpty ? 'Company' : company.first.name,
-            subtitle: 'Your feedback stays on this device.',
+            subtitle: 'Your feedback helps other founders.',
             child: Row(
               children: [
                 CompanyAvatar(
@@ -124,7 +124,7 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
                 ),
                 const SizedBox(width: VxSpacing.sm),
                 const VxSentimentPill(
-                  label: 'ON-DEVICE',
+                  label: 'PUBLISHED',
                   icon: Icons.lock_outline,
                   color: Colors.white,
                 ),
@@ -147,7 +147,7 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
                         value <= state.rating ? Icons.star : Icons.star_border,
                         color: value <= state.rating
                             ? VxColors.star
-                            : Colors.grey.shade400,
+                            : VxTokens.muted(context).withValues(alpha: 0.45),
                         size: 34,
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 2),

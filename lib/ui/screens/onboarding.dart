@@ -26,7 +26,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       subtitle:
           'Turn scattered founder interviews into one clear, evidence-backed view of an idea.',
       icon: Icons.travel_explore_outlined,
-      points: ['Capture interviews offline', 'Explain every signal', 'Keep data on device'],
+      points: ['Share ideas with the community', 'Explain every signal', 'Keep your evidence'],
     ),
     _Page(
       eyebrow: 'A method you can trust',
@@ -42,7 +42,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       subtitle:
           'Export a readable report and revisit the evidence behind every recommendation.',
       icon: Icons.description_outlined,
-      points: ['Go / tweak / no-go verdict', 'Shareable PDF report', 'Private by default'],
+      points: ['Go / tweak / no-go verdict', 'Shareable PDF report', 'Owner-scoped access'],
     ),
   ];
 
@@ -118,16 +118,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 width: 44,
                                 height: 44,
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(14),
+                                  color: VxTokens.onBrand(context)
+                                      .withValues(alpha: 0.18),
+                                  borderRadius: VxRadius.mdAll,
                                 ),
-                                child: Icon(page.icon, color: Colors.white, size: 24),
+                                child: Icon(
+                                  page.icon,
+                                  color: VxTokens.onBrand(context),
+                                  size: 24,
+                                ),
                               ),
                               const SizedBox(width: VxSpacing.sm),
                               Text(
                                 ' ${_page + 1} / ${_pages.length}',
                                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                      color: Colors.white.withValues(alpha: 0.85),
+                                      color: VxTokens.onBrand(context)
+                                          .withValues(alpha: 0.85),
                                     ),
                               ),
                             ],

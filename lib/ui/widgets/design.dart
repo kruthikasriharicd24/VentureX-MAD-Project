@@ -27,7 +27,7 @@ class BrandMark extends StatelessWidget {
           Text(
             'V',
             style: TextStyle(
-              color: Colors.white,
+              color: VxTokens.onBrand(context),
               fontSize: size * 0.52,
               fontWeight: FontWeight.w900,
             ),
@@ -39,7 +39,7 @@ class BrandMark extends StatelessWidget {
               width: size * 0.11,
               height: size * 0.11,
               decoration: const BoxDecoration(
-                  color: Color(0xFFFDE68A), shape: BoxShape.circle),
+                  color: VxColors.warningBright, shape: BoxShape.circle),
             ),
           ),
         ],
@@ -64,7 +64,7 @@ class GradientCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sheen = Theme.of(context).colorScheme.onPrimary;
+    final foreground = VxTokens.onBrand(context);
     return Container(
       width: double.infinity,
       margin: margin,
@@ -79,23 +79,20 @@ class GradientCard extends StatelessWidget {
           Positioned(
             right: -60,
             top: -80,
-            child: Container(
-              width: 190,
-              height: 190,
-              decoration: BoxDecoration(
-                  color: sheen.withValues(alpha: 0.10),
-                  shape: BoxShape.circle),
+            child: VxBotanical(
+              size: 190,
+              color: foreground,
+              opacity: 0.14,
+              mirrored: true,
             ),
           ),
           Positioned(
             left: -70,
             bottom: -110,
-            child: Container(
-              width: 210,
-              height: 210,
-              decoration: BoxDecoration(
-                  color: sheen.withValues(alpha: 0.07),
-                  shape: BoxShape.circle),
+            child: VxBotanical(
+              size: 210,
+              color: foreground,
+              opacity: 0.09,
             ),
           ),
           Padding(padding: padding, child: child),
@@ -154,61 +151,13 @@ class VxGradientButton extends StatelessWidget {
   final Gradient brush;
 
   @override
-  Widget build(BuildContext context) {
-    final radius = VxRadius.mdAll;
-    final active = enabled && !loading;
-    return Semantics(
-      button: true,
-      enabled: active,
-      child: Container(
-        width: double.infinity,
-        height: math.max(height, VxTokens.hitTarget),
-        decoration: BoxDecoration(
-          gradient: active
-              ? brush
-              : LinearGradient(colors: [
-                  VxTokens.surfaceTonal(context),
-                  VxTokens.surface(context),
-                ]),
-          borderRadius: radius,
-          boxShadow: active ? VxElevation.tinted(VxColors.primary) : null,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: active ? onPressed : null,
-            child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (loading)
-                    const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Colors.white,
-                      ),
-                    )
-                  else if (icon != null)
-                    Icon(icon, color: Colors.white, size: 20),
-                  const SizedBox(width: 10),
-                  Text(
-                    label,
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelLarge
-                        ?.copyWith(color: Colors.white, fontSize: 15),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => VxPrimaryButton(
+        label: label,
+        onPressed: enabled && !loading ? onPressed : null,
+        icon: icon,
+        loading: loading,
+        brush: brush,
+      );
 }
 
 class VxTextField extends StatelessWidget {
@@ -441,7 +390,7 @@ class CompanyAvatar extends StatelessWidget {
         child: Text(
           initials.isEmpty ? '?' : initials,
           style: TextStyle(
-            color: Colors.white,
+            color: VxTokens.onBrand(context),
             fontWeight: FontWeight.w800,
             fontSize: diameter * 0.36,
           ),
@@ -618,7 +567,11 @@ class AnimatedScoreGauge extends StatelessWidget {
                 children: [
                   CustomPaint(
                     size: Size.square(diameter),
-                    painter: _GaugePainter(animated, color),
+                    painter: _GaugePainter(
+                      animated,
+                      color,
+                      Theme.of(context).colorScheme.onSurface,
+                    ),
                   ),
                   Column(
                     mainAxisSize: MainAxisSize.min,
@@ -648,10 +601,11 @@ class AnimatedScoreGauge extends StatelessWidget {
 }
 
 class _GaugePainter extends CustomPainter {
-  _GaugePainter(this.score, this.color);
+  _GaugePainter(this.score, this.color, this.markerColor);
 
   final double score;
   final Color color;
+  final Color markerColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -686,13 +640,15 @@ class _GaugePainter extends CustomPainter {
     final marker = Offset(
         center.dx + math.cos(angle) * radius,
         center.dy + math.sin(angle) * radius);
-    canvas.drawCircle(marker, stroke * 0.46, Paint()..color = Colors.white);
+    canvas.drawCircle(marker, stroke * 0.46, Paint()..color = markerColor);
     canvas.drawCircle(marker, stroke * 0.24, Paint()..color = color);
   }
 
   @override
   bool shouldRepaint(covariant _GaugePainter old) =>
-      old.score != score || old.color != color;
+      old.score != score ||
+          old.color != color ||
+          old.markerColor != markerColor;
 }
 
 class LoadingState extends StatelessWidget {

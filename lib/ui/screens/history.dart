@@ -35,17 +35,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
   String _date(int millis) =>
       DateFormat('dd MMM yyyy, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(millis));
 
-  /// Restores the exact row that was swiped away. The delete itself goes
-  /// through [AppState.deleteEvaluation]; undo writes the captured entity back
-  /// and asks the repository to republish its listenables.
+  /// Restores the exact row that was swiped away. Both the delete and the undo
+  /// go through [AppState], so the UI never reaches into the database itself.
   Future<void> _restore(AppState app, EvaluationEntity item) async {
     // The snackbar appears as soon as the row is dismissed, so wait for the
     // delete it offered to undo before writing the entity back.
     await _pendingDelete;
     try {
-      await app.repository.database.db
-          .insert('idea_evaluations', item.toMap());
-      await app.repository.refresh();
+      await app.restoreEvaluation(item);
     } catch (_) {
       // A preview-only session may not have an open database. Deleting would
       // have been impossible there too, so there is nothing left to restore.

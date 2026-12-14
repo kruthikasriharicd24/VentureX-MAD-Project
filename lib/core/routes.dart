@@ -4,7 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/core/typed_routes.dart';
 import 'package:venturex/state/app_state.dart';
+import 'package:venturex/ui/screens/creator_dashboard.dart';
+import 'package:venturex/ui/screens/discovery.dart';
+import 'package:venturex/ui/screens/feedback_analytics.dart';
+import 'package:venturex/ui/screens/notifications.dart';
+import 'package:venturex/ui/screens/publish_idea.dart';
 import 'package:venturex/ui/screens/shell.dart';
+import 'package:venturex/ui/screens/startup_detail.dart';
+import 'package:venturex/ui/screens/startup_review.dart';
 
 /// Path constants kept for compatibility with existing screens and tests.
 /// New code should use the typed route objects in `typed_routes.dart`.
@@ -21,6 +28,17 @@ class VxRoutes {
   static const String history = VxHistoryRoute.routePath;
   static const String profile = VxProfileRoute.routePath;
   static const String addCompany = VxAddCompanyRoute.routePath;
+  static const String discover = '/discover';
+  static const String publish = '/publish';
+  static const String notifications = '/notifications';
+  static const String feedback = '/feedback';
+  static const String creator = '/creator';
+  static const String dashboard = VxDashboardRoute.routePath;
+
+  static String startupDetail(String id) =>
+      '/ideas/${Uri.encodeComponent(id)}';
+  static String startupReview(String id) =>
+      '/ideas/${Uri.encodeComponent(id)}/review';
 
   static String companyDetail(int id) => VxCompanyDetailRoute(id).location;
   static String reviewEditor(int companyId, int reviewId) =>
@@ -101,7 +119,27 @@ GoRouter buildRouter(AppState app, {SettingsStore? settings}) {
         routes: [
           GoRoute(
             path: VxHomeRoute.routePath,
-            builder: (context, state) => const VxHomeRoute().build(state),
+            builder: (context, state) => const DiscoveryScreen(),
+          ),
+          GoRoute(
+            path: VxRoutes.discover,
+            builder: (context, state) => const DiscoveryScreen(),
+          ),
+          GoRoute(
+            path: VxRoutes.notifications,
+            builder: (context, state) => const NotificationsScreen(),
+          ),
+          GoRoute(
+            path: VxRoutes.feedback,
+            builder: (context, state) => const FeedbackAnalyticsScreen(),
+          ),
+          GoRoute(
+            path: VxRoutes.creator,
+            builder: (context, state) => const CreatorDashboardScreen(),
+          ),
+          GoRoute(
+            path: VxRoutes.dashboard,
+            builder: (context, state) => const VxDashboardRoute().build(state),
           ),
           GoRoute(
             path: VxCompaniesRoute.routePath,
@@ -134,6 +172,22 @@ GoRouter buildRouter(AppState app, {SettingsStore? settings}) {
             builder: (context, state) => const VxProfileRoute().build(state),
           ),
         ],
+      ),
+      GoRoute(
+        path: VxRoutes.publish,
+        builder: (context, state) => const PublishIdeaScreen(),
+      ),
+      GoRoute(
+        path: '/ideas/:ideaId/review',
+        builder: (context, state) => StartupReviewScreen(
+          ideaId: state.pathParameters['ideaId'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '/ideas/:ideaId',
+        builder: (context, state) => StartupDetailScreen(
+          ideaId: state.pathParameters['ideaId'] ?? '',
+        ),
       ),
       GoRoute(
         path: VxAddCompanyRoute.routePath,

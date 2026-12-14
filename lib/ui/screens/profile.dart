@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:venturex/core/biometric_service.dart';
+import 'package:venturex/core/config.dart';
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/core/settings_store.dart';
@@ -171,6 +172,60 @@ class ProfileScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              VxSectionHeader(
+                title: 'Workspace',
+                subtitle: VxConfig.workspaceLabel,
+                icon: Icons.space_dashboard_outlined,
+              ),
+              const SizedBox(height: VxSpacing.sm),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.auto_stories_outlined),
+                title: const Text('Publish an idea'),
+                subtitle: const Text('Share your story with the community'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.go(VxRoutes.publish),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.dashboard_outlined),
+                title: const Text('Creator dashboard'),
+                subtitle: const Text('Real reviews, ratings and feedback'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.go(VxRoutes.creator),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.analytics_outlined),
+                title: const Text('Feedback analytics'),
+                subtitle: const Text('Signals calculated from stored reviews'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.go(VxRoutes.feedback),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.notifications_none),
+                title: const Text('Notifications'),
+                subtitle: const Text('Activity from your connected workspace'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.go(VxRoutes.notifications),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.storage_outlined),
+                title: const Text('Local decision desk'),
+                subtitle: const Text('Preserved evaluator history and charts'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.go(VxRoutes.dashboard),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: VxSpacing.md),
+        VxTonalCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -255,7 +310,7 @@ class ProfileScreen extends StatelessWidget {
               VxGradientButton(
                 label: 'Open sample idea in form',
                 icon: Icons.edit_note,
-                brush: VxColors.coolGradient,
+                brush: VxColors.brandGradient,
                 onPressed: () => _openSample(context),
               ),
             ],
@@ -283,7 +338,7 @@ class ProfileScreen extends StatelessWidget {
               const Divider(height: VxSpacing.lg),
               VxSectionHeader(
                   title: 'Appearance & privacy',
-                  subtitle: 'Preferences are stored only on this device'),
+                  subtitle: 'Preferences are stored in your workspace'),
               const SizedBox(height: VxSpacing.sm),
               VxSegmented<VxThemeMode>(
                 values: VxThemeMode.values,
@@ -352,7 +407,9 @@ class ProfileScreen extends StatelessWidget {
                   ),
               const SizedBox(height: VxSpacing.md),
               Text(
-                'Everything runs on-device: no internet connection or AI service is used.',
+                VxConfig.isCloudConfigured
+                    ? 'Scoring runs on-device from stored evidence; ideas and reviews sync through Supabase.'
+                    : 'Everything runs on-device: no internet connection or AI service is used.',
                 style: Theme.of(context)
                     .textTheme
                     .labelSmall

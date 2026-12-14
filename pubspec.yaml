@@ -1,5 +1,5 @@
 name: venturex
-description: "VentureX - offline, explainable startup idea validation."
+description: "VentureX - cloud-connected startup discovery and explainable idea validation."
 publish_to: "none"
 version: 1.0.0+1
 
@@ -25,6 +25,11 @@ dependencies:
   pdf: ^3.13.1
   path_provider: ^2.1.6
   encrypt: ^5.0.3
+  supabase_flutter: ^2.18.3
+  cached_network_image: ^4.0.7
+  image_picker: ^1.2.4
+  storage_client: ^2.8.1
+  sqflite_common_ffi_web: ^1.2.2
 
 dev_dependencies:
   flutter_test:
@@ -33,3 +38,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-Variable.ttf
+    - family: DMSans
+      fonts:
+        - asset: assets/fonts/DMSans-Variable.ttf

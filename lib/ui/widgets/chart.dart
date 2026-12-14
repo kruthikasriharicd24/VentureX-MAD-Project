@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/data/models.dart';
 
-/// Small offline bar chart of average review sentiment per category.
+/// Compact sentiment chart of average review sentiment per category.
 ///
 /// The public API and its empty/legend strings are deliberately unchanged so
 /// existing widgets and tests can keep using it as a drop-in replacement.
@@ -29,7 +29,14 @@ class SentimentChart extends StatelessWidget {
             height: 184,
             child: CustomPaint(
               size: Size.infinite,
-              painter: _BarChartPainter(trends),
+              painter: _BarChartPainter(
+                trends,
+                mutedColor: VxTokens.muted(context),
+                surfaceColor: VxTokens.surface(context),
+                positiveColor: VxTokens.positive(context),
+                negativeColor: VxTokens.negative(context),
+                warningColor: VxTokens.warning(context),
+              ),
             ),
           ),
           const SizedBox(height: VxSpacing.sm),
@@ -41,17 +48,17 @@ class SentimentChart extends StatelessWidget {
             children: [
               _legendItem(
                 context,
-                color: VxColors.negativeBright,
+                color: VxTokens.negative(context),
                 label: 'Negative',
               ),
               _legendItem(
                 context,
-                color: VxColors.warningBright,
+                color: VxTokens.warning(context),
                 label: 'Mixed',
               ),
               _legendItem(
                 context,
-                color: VxColors.positiveBright,
+                color: VxTokens.positive(context),
                 label: 'Positive',
               ),
             ],
@@ -84,9 +91,27 @@ class SentimentChart extends StatelessWidget {
 }
 
 class _BarChartPainter extends CustomPainter {
-  _BarChartPainter(this.trends);
+  _BarChartPainter(
+    this.trends, {
+    required this.mutedColor,
+    required this.surfaceColor,
+    required this.positiveColor,
+    required this.negativeColor,
+    required this.warningColor,
+  });
 
   final List<CategoryTrend> trends;
+  final Color mutedColor;
+  final Color surfaceColor;
+  final Color positiveColor;
+  final Color negativeColor;
+  final Color warningColor;
+
+  Color sentimentColor(double score) {
+    if (score > 0.15) return positiveColor;
+    if (score < -0.15) return negativeColor;
+    return warningColor;
+  }
 
   static const shortLabels = {
     'EdTech': 'EdTech',
@@ -108,7 +133,7 @@ class _BarChartPainter extends CustomPainter {
     final step = size.width / trends.length;
 
     final grid = Paint()
-      ..color = VxColors.muted.withValues(alpha: 0.18)
+      ..color = mutedColor.withValues(alpha: 0.18)
       ..strokeWidth = 1;
 
     // Two quiet guide lines make the zero/midpoint readable without clutter.
@@ -116,12 +141,12 @@ class _BarChartPainter extends CustomPainter {
     canvas.drawLine(
       Offset(6, top + chartHeight / 2),
       Offset(size.width - 6, top + chartHeight / 2),
-      grid..color = VxColors.muted.withValues(alpha: 0.10),
+      grid..color = mutedColor.withValues(alpha: 0.10),
     );
 
     for (var i = 0; i < trends.length; i++) {
       final trend = trends[i];
-      final color = VxColors.sentimentColor(trend.averageSentiment);
+      final color = sentimentColor(trend.averageSentiment);
       final normalized = ((trend.averageSentiment + 1) / 2).clamp(0.0, 1.0);
       final barHeight = (chartHeight * normalized).clamp(6.0, chartHeight);
       final barWidth = (step * 0.52).clamp(10.0, 36.0);
@@ -149,7 +174,7 @@ class _BarChartPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(rect.center.dx, rect.top + 4),
         2.6,
-        Paint()..color = Colors.white.withValues(alpha: 0.85),
+        Paint()..color = surfaceColor.withValues(alpha: 0.9),
       );
 
       final label = shortLabels[trend.category] ?? trend.category;
@@ -157,7 +182,7 @@ class _BarChartPainter extends CustomPainter {
         text: TextSpan(
           text: label,
           style: TextStyle(
-            color: VxColors.muted,
+            color: mutedColor,
             fontSize: 10,
             fontWeight: FontWeight.w600,
           ),
@@ -174,5 +199,8 @@ class _BarChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _BarChartPainter old) => old.trends != trends;
+  bool shouldRepaint(covariant _BarChartPainter old) =>
+      old.trends != trends ||
+      old.mutedColor != mutedColor ||
+      old.surfaceColor != surfaceColor;
 }

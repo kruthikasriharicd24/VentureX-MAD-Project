@@ -49,6 +49,11 @@ class VxTokens {
   static Color primary(BuildContext context) =>
       Theme.of(context).colorScheme.primary;
 
+  /// Foreground for always-dark olive/forest branded surfaces. The brand
+  /// gradient stays dark in both themes, so `onPrimary` (which flips with the
+  /// scheme) is deliberately not used here.
+  static Color onBrand(BuildContext context) => VxColors.ivory;
+
   static Color positive(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
           ? VxColors.positiveBright

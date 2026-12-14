@@ -1,8 +1,8 @@
 # VentureX
 
-**VentureX** is a fully offline Android app that helps founders judge whether a startup idea is likely to work. Users write and read reviews of real companies; VentureX aggregates those reviews per market category and uses transparent, on-device algorithms to score an idea and recommend **Go**, **Tweak**, or **Reconsider**.
+**VentureX** is a cloud-connected Android app for discovering startup ideas, publishing your own, giving structured feedback and judging whether an idea is likely to work. Supabase owns accounts, ideas, reviews, saves, images, notifications and realtime updates; VentureX aggregates those reviews and uses transparent, on-device algorithms to recommend **Go**, **Tweak**, or **Reconsider**.
 
-No AI/LLM APIs. No API keys. No `.env` secrets. No cloud services. No `INTERNET` permission. Everything runs locally on the phone.
+No AI/LLM APIs and no service-role key in the client. Supabase URL and publishable/anon key are injected with `--dart-define`. Without credentials the app opens a clearly labelled local demo workspace and never pretends writes reached the cloud. See `docs/SUPABASE_SETUP.md`.
 
 This folder contains the **Flutter / Dart** rebuild. The original Kotlin/Compose implementation is preserved at `C:\Users\Srihari\Documents\VentureX_Kotlin_Backup` for reference.
 
@@ -29,7 +29,7 @@ Or manually:
 flutter pub get
 flutter test
 flutter analyze
-flutter build apk --debug
+flutter build apk --debug --dart-define=SUPABASE_URL=https://YOUR_REF.supabase.co --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
 adb install -r build\app\outputs\flutter-apk\app-debug.apk
 adb shell monkey -p com.venturex.app -c android.intent.category.LAUNCHER 1
 ```
@@ -37,14 +37,11 @@ adb shell monkey -p com.venturex.app -c android.intent.category.LAUNCHER 1
 `adb` lives at `C:\Users\Srihari\AppData\Local\Android\Sdk\platform-tools\adb.exe` on this machine.
 
 ### First launch
-A three-page onboarding story explains Discover → Evaluate → Decide and is shown only once. The local SQLite database is seeded automatically with **25 companies** across **7 categories** and **150 reviews** (6 per company). Sign in with the seeded demo account:
+A three-page onboarding story explains Discover → Evaluate → Decide and is shown only once.
 
-```text
-Email:    demo@venturex.app
-Password: Demo1234
-```
+With Supabase credentials, register a cloud account in the app (or create one in Supabase **Authentication → Users**). `supabase/seed.sql` only adds the category taxonomy; it contains no password.
 
-You can also register a new local account or tap **Use demo account**. Profile → **Run demo evaluation** loads a complete sample idea (`StudyLoop`), runs the evaluator instantly and opens the result.
+Without credentials, the app uses the labelled local demo workspace with **25 companies**, **7 categories** and **150 reviews**. Profile → **Run demo evaluation** still loads `StudyLoop`, runs the evaluator instantly and opens the result.
 
 ---
 
@@ -52,8 +49,12 @@ You can also register a new local account or tap **Use demo account**. Profile �
 
 | Area | What it does |
 |---|---|
-| Local auth | Register / login / logout, PBKDF2-HMAC-SHA256 with per-user salt, legacy SHA-256 upgrade, AES-GCM session in Keystore-backed storage, optional biometrics. |
+| Cloud auth | Supabase Email register / login / logout with persisted session. Without credentials, the preserved local PBKDF2 + AES-GCM demo login remains available. |
 | Onboarding | First-run story, animated finite splash, typed `go_router` routes, predictive-back `PopScope`, edge-to-edge UI. |
+| Discovery | Editorial home with featured, trending and recent idea rails, debounced search, category chips and sort. Cloud-backed when configured; clearly labelled local demo otherwise. |
+| Publishing | Three-step idea form with category, problem, solution, audience, features and optional Supabase Storage cover upload. |
+| Structured feedback | Rating, title, review text, strengths, weaknesses and suggestion. One review per user per idea; founders cannot review their own idea. |
+| Realtime workspace | Supabase Realtime refreshes ideas, reviews, saves and notifications; RLS controls every row. |
 | Company directory | FTS4-backed search, category chips, sort by rating / sentiment / review count / name, paged SQL queries. |
 | Watchlist | Bookmark companies from detail view; pinned list on Home; survives restart via typed `SettingsStore`. |
 | Company detail | Rating and sentiment averages, positive/negative aspects, heatmap, all reviews, write/edit/delete. |
@@ -93,25 +94,33 @@ lib/
     secure_session.dart        AES-GCM session
     biometric_service.dart     optional local unlock
     pdf_report.dart            styled offline PDF generation and native share
-    theme.dart validator.dart  Material 3 themes + single source of form rules
+    theme.dart validator.dart  warm editorial light/dark themes + form rules
+    config.dart                dart-define Supabase configuration
+    supabase_service.dart      client lifecycle, never ships service_role
     routes.dart typed_routes.dart
   data/
-    models.dart                entities and derived view models
-    database.dart              SQLite v3 schema, FTS4, indices, migrations, paged queries
-    seed.dart                  25 companies / 150 reviews / 6 users
-    repository.dart            single write gateway, re-validates every write
+    models.dart                local entities and derived view models
+    cloud_models.dart          Supabase-facing idea/review/notification models
+    backend.dart               cloud-first gateway with labelled demo fallback
+    database.dart              SQLite v3 cache/demo schema, FTS4, migrations
+    seed.dart                  25 companies / 150 reviews / 6 users (demo only)
+    repository.dart            local write gateway, re-validates every write
   logic/
     sentiment.dart aspects.dart tfidf.dart viability.dart viability_v2.dart
     clustering.dart trends.dart compare.dart report.dart types.dart
   state/
-    app_state.dart             session, cached derived reads, all write actions
+    app_state.dart             cloud/local session and preserved evaluator writes
+    discovery_state.dart       ideas, reviews, saves, notifications, realtime
     directory_state.dart evaluation_state.dart review_state.dart
   ui/
     widgets/design.dart        compatibility façade over the design system
+    widgets/idea_card.dart     editorial idea card and rails
     widgets/chart.dart         sentiment bar chart
-    screens/                   splash, onboarding, auth, shell, dashboard, companies,
-                               add_company, company_detail, review_editor, evaluate,
-                               result, history, compare, profile
+    screens/                   splash, onboarding, auth, shell, discovery, dashboard,
+                               startup_detail, publish_idea, startup_review,
+                               feedback_analytics, creator_dashboard, notifications,
+                               companies, add_company, company_detail, review_editor,
+                               evaluate, result, history, compare, profile
 test/
   unit + widget tests          97 tests covering rules, algorithms, settings, PDF,
                                design system, onboarding and form UX

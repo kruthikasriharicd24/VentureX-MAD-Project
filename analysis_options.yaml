@@ -2,6 +2,8 @@ analyzer:
   exclude:
     - build/**
     - android/**
+    - web/**
+    - "test - Copy/**"
   errors:
     # Flutter 3.50 still ships the Material library but labels the import as
     # deprecated in favour of the separate material_ui package. The app uses the

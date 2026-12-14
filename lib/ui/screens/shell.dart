@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:venturex/core/config.dart';
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/state/app_state.dart';
@@ -148,11 +149,26 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String location;
 
   (String, String) get _heading {
+    if (location.startsWith(VxRoutes.notifications)) {
+      return ('Notifications', 'Activity from your connected workspace');
+    }
+    if (location.startsWith(VxRoutes.feedback)) {
+      return ('Feedback analytics', 'Signals calculated from stored reviews');
+    }
+    if (location.startsWith(VxRoutes.creator)) {
+      return ('Creator dashboard', 'Your published ideas and their feedback');
+    }
+    if (location.startsWith(VxRoutes.dashboard)) {
+      return ('Local decision desk', 'Preserved evaluator analytics workspace');
+    }
+    if (location.startsWith(VxRoutes.discover) || location == VxRoutes.home) {
+      return ('Discover', 'Ideas worth your attention');
+    }
     if (location.startsWith(VxRoutes.companies)) {
       final detail = RegExp(r'^/companies/\d+').hasMatch(location);
       return detail
           ? ('Company intelligence', 'Evidence behind the recommendation')
-          : ('Company directory', '25 local profiles · 150 local reviews');
+          : ('Company directory', 'Community profiles and reviews');
     }
     if (location.startsWith(VxRoutes.evaluate)) {
       return ('Idea evaluator', 'Classical scoring, fully explainable');
@@ -166,7 +182,7 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
     if (location.startsWith(VxRoutes.profile)) {
       return ('Founder workspace', 'Preferences, privacy and demo tools');
     }
-    return ('Overview', 'Your local founder command centre');
+    return ('Overview', 'Your founder workspace');
   }
 
   @override
@@ -219,11 +235,11 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [
         Semantics(
-          label: 'Local only',
+          label: VxConfig.isCloudConfigured ? 'Cloud connected' : 'Local only',
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: VxColors.positive.withValues(alpha: 0.12),
+              color: VxTokens.positive(context).withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(VxRadius.pill),
             ),
             child: Row(
@@ -232,16 +248,16 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
                 Container(
                   width: 7,
                   height: 7,
-                  decoration: const BoxDecoration(
-                    color: VxColors.positiveBright,
+                  decoration: BoxDecoration(
+                    color: VxTokens.positive(context),
                     shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'LOCAL',
+                  VxConfig.isCloudConfigured ? 'CLOUD' : 'LOCAL',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: VxColors.positive,
+                        color: VxTokens.positive(context),
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.8,
                       ),
@@ -252,22 +268,33 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         const SizedBox(width: VxSpacing.sm),
         IconButton(
-          tooltip: 'Search companies',
+          tooltip: 'Search ideas',
           icon: const Icon(Icons.search_rounded),
-          onPressed: () => context.go(VxRoutes.companies),
+          onPressed: () => context.go(VxRoutes.discover),
+        ),
+        IconButton(
+          tooltip: 'Notifications',
+          icon: const Icon(Icons.notifications_none),
+          onPressed: () => context.go(VxRoutes.notifications),
         ),
         const SizedBox(width: VxSpacing.xs),
         Padding(
           padding: const EdgeInsets.only(right: VxSpacing.md),
-          child: CircleAvatar(
-            radius: 18,
-            backgroundColor: scheme.primaryContainer,
-            child: Text(
-              initials.isEmpty ? 'V' : initials,
-              style: TextStyle(
-                color: scheme.onPrimaryContainer,
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
+          child: Tooltip(
+            message: 'Open profile',
+            child: IconButton(
+              onPressed: () => context.go(VxRoutes.profile),
+              icon: CircleAvatar(
+                radius: 18,
+                backgroundColor: scheme.primaryContainer,
+                child: Text(
+                  initials.isEmpty ? 'V' : initials,
+                  style: TextStyle(
+                    color: scheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
               ),
             ),
           ),
@@ -305,7 +332,9 @@ class _ContextPane extends StatelessWidget {
             children: [
               VxSectionHeader(
                 title: 'Workspace',
-                subtitle: 'Local evidence at a glance',
+                subtitle: VxConfig.isCloudConfigured
+                    ? 'Community evidence at a glance'
+                    : 'Local evidence at a glance',
                 icon: Icons.space_dashboard_outlined,
               ),
               const SizedBox(height: VxSpacing.md),
@@ -313,32 +342,36 @@ class _ContextPane extends StatelessWidget {
                 value: '${app.companies.length}',
                 label: 'Companies',
                 icon: Icons.business_outlined,
-                color: VxColors.primary,
+                color: VxTokens.primary(context),
               ),
               const SizedBox(height: VxSpacing.sm),
               VxMetricTile(
                 value: '${app.reviews.length}',
                 label: 'Reviews',
                 icon: Icons.rate_review_outlined,
-                color: VxColors.tertiary,
+                color: VxTokens.warning(context),
               ),
               const SizedBox(height: VxSpacing.sm),
               VxMetricTile(
                 value: '${app.evaluations.length}',
                 label: 'Evaluations',
                 icon: Icons.analytics_outlined,
-                color: VxColors.secondary,
+                color: VxTokens.positive(context),
               ),
               const Divider(height: VxSpacing.lg),
               VxSentimentPill(
-                label: '100% ON-DEVICE',
-                icon: Icons.lock_outline,
-                color: VxColors.positive,
+                label: VxConfig.isCloudConfigured
+                    ? 'SUPABASE CONNECTED'
+                    : '100% ON-DEVICE',
+                icon: VxConfig.isCloudConfigured
+                    ? Icons.cloud_done_outlined
+                    : Icons.lock_outline,
+                color: VxTokens.positive(context),
               ),
               const SizedBox(height: VxSpacing.sm),
               Text(
-                'Every score is computed on this device from local reviews. '
-                'No account data leaves the phone.',
+                'Scores are computed from stored reviews with a visible formula. '
+                'Your workspace controls where ideas and reviews are stored.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

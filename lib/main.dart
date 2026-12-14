@@ -7,20 +7,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:venturex/core/analytics_cache.dart';
 import 'package:venturex/core/biometric_service.dart';
+import 'package:venturex/core/database_factory.dart';
 import 'package:venturex/core/di.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/core/secure_session.dart';
+import 'package:venturex/core/supabase_service.dart';
 import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/core/theme.dart';
+import 'package:venturex/data/backend.dart';
 import 'package:venturex/data/database.dart';
 import 'package:venturex/data/repository.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/directory_state.dart';
+import 'package:venturex/state/discovery_state.dart';
 import 'package:venturex/state/evaluation_state.dart';
 import 'package:venturex/state/review_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  configureDatabaseFactory();
 
   // Edge-to-edge content: the scaffold draws behind the system bars.
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -36,6 +41,13 @@ Future<void> main() async {
   final session = SecureSession();
   final biometrics = BiometricService();
   final repository = AppRepository(database, session: session);
+  final supabase = SupabaseService();
+  await supabase.initialize();
+  final backend = Backend(
+    repository: repository,
+    supabase: supabase,
+    settings: settings,
+  );
   configureDependencies(
     database: database,
     repository: repository,
@@ -44,7 +56,7 @@ Future<void> main() async {
     biometrics: biometrics,
   );
 
-  final app = AppState(repository, settings: settings);
+  final app = AppState(repository, settings: settings, supabase: supabase);
   final analytics = AnalyticsCoordinator(settings);
 
   // Paint the branded splash before seeding SQLite. A first launch can insert
@@ -57,6 +69,8 @@ Future<void> main() async {
     database: database,
     analytics: analytics,
     biometrics: biometrics,
+    supabase: supabase,
+    backend: backend,
   ));
   WidgetsBinding.instance.addPostFrameCallback((_) async {
     // Finish local startup before WorkManager can touch the same SQLite file;
@@ -74,6 +88,8 @@ class VentureXApp extends StatefulWidget {
     required this.database,
     required this.analytics,
     required this.biometrics,
+    required this.supabase,
+    required this.backend,
   });
 
   final AppState app;
@@ -81,6 +97,8 @@ class VentureXApp extends StatefulWidget {
   final AppDatabase database;
   final AnalyticsCoordinator analytics;
   final BiometricService biometrics;
+  final SupabaseService supabase;
+  final Backend backend;
 
   @override
   State<VentureXApp> createState() => _VentureXAppState();
@@ -103,9 +121,14 @@ class _VentureXAppState extends State<VentureXApp> {
         Provider<SettingsStore>.value(value: widget.settings),
         Provider<BiometricService>.value(value: widget.biometrics),
         Provider<AnalyticsCoordinator>.value(value: widget.analytics),
+        Provider<SupabaseService>.value(value: widget.supabase),
+        Provider<Backend>.value(value: widget.backend),
         ChangeNotifierProvider(create: (_) => DirectoryState()),
         ChangeNotifierProvider(create: (_) => EvaluationState()),
         ChangeNotifierProvider(create: (_) => ReviewState()),
+        ChangeNotifierProvider(
+          create: (context) => DiscoveryState(context.read<Backend>()),
+        ),
       ],
       child: DynamicColorBuilder(
         builder: (lightDynamic, darkDynamic) => ListenableBuilder(

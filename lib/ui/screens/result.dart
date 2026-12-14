@@ -70,8 +70,8 @@ class ResultScreen extends StatelessWidget {
           VxHero(
             eyebrow: 'VERDICT · ${entity.category.toUpperCase()}',
             title: entity.ideaName,
-            subtitle: 'Your idea, scored from local evidence only.',
-            gradient: VxColors.coolGradient,
+            subtitle: 'Your idea, scored from stored evidence.',
+            gradient: VxColors.brandGradient,
             child: Column(
               children: [
                 AnimatedScoreGauge(
@@ -161,7 +161,7 @@ class ResultScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 VxSectionHeader(
-                    title: 'Recommendations', subtitle: 'Based on local evidence'),
+                    title: 'Recommendations', subtitle: 'Based on stored evidence'),
                 const SizedBox(height: VxSpacing.sm),
                 ...entity.recommendations
                     .split('\n')
@@ -391,7 +391,7 @@ class _ConfidenceCard extends StatelessWidget {
           const SizedBox(height: VxSpacing.sm),
           Text(
             '${entity.confidenceLow.round()}–${entity.confidenceHigh.round()} / 100 '
-            '(±$width spread from 1,000 on-device resamples)',
+            '(±$width spread from 1,000 deterministic resamples)',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

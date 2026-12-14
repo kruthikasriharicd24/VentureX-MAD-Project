@@ -59,7 +59,7 @@ class CompanyDetailScreen extends StatelessWidget {
                       watched.contains(company.id)
                           ? Icons.bookmark
                           : Icons.bookmark_border,
-                      color: Colors.white,
+                      color: VxTokens.onBrand(context),
                     ),
                     onPressed: () => settings.toggleWatchlist(company.id),
                   ),
@@ -69,14 +69,14 @@ class CompanyDetailScreen extends StatelessWidget {
                 collapseMode: CollapseMode.pin,
                 background: Container(
                   decoration: const BoxDecoration(
-                      gradient: VxColors.coolGradient),
+                      gradient: VxColors.brandGradient),
                   padding: const EdgeInsets.fromLTRB(
                       VxTokens.spaceMd, 64, VxTokens.spaceMd, VxTokens.spaceMd),
                   child: VxHero(
                     eyebrow: 'Company profile',
                     title: company.name,
                     subtitle: company.category,
-                    gradient: VxColors.coolGradient,
+                    gradient: VxColors.brandGradient,
                     height: 170,
                     child: Row(
                       children: [
@@ -127,8 +127,8 @@ class CompanyDetailScreen extends StatelessWidget {
             companyId, myReview.isEmpty ? 0 : myReview.first.id)),
         icon: Icon(myReview.isEmpty ? Icons.add : Icons.edit),
         label: Text(myReview.isEmpty ? 'Write a review' : 'Edit my review'),
-        backgroundColor: VxColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
       ),
     );
   }
@@ -205,7 +205,7 @@ class CompanyDetailScreen extends StatelessWidget {
           VxSectionHeader(
             icon: Icons.sentiment_satisfied_alt_outlined,
             title: 'Review sentiment',
-            subtitle: 'Aggregated from local review text',
+            subtitle: 'Aggregated from stored review text',
           ),
           const SizedBox(height: VxTokens.spaceMd),
           Row(
@@ -259,14 +259,14 @@ class CompanyDetailScreen extends StatelessWidget {
         VxSectionHeader(
           icon: Icons.reviews_outlined,
           title: 'Reviews',
-          subtitle: '${reviews.length} written by local founders',
+          subtitle: '${reviews.length} from the community',
         ),
         const SizedBox(height: VxTokens.spaceSm),
         if (reviews.isEmpty)
           VxTonalCard(
             child: VxEmptyState(
               title: 'Be the first to review this company.',
-              message: 'Your review stays on this device and helps the whole workspace.',
+              message: 'Your review helps other founders evaluate this company.',
               icon: Icons.rate_review,
             ),
           )

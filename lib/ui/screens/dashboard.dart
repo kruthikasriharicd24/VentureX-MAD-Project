@@ -65,7 +65,7 @@ class DashboardScreen extends StatelessWidget {
               child: VxStagger(
                 children: [
                   VxHero(
-                    eyebrow: 'Offline ready · VentureX',
+                    eyebrow: 'Community signals · VentureX',
                     title: '${_greeting()}, $name',
                     subtitle: _heroSubtitle(settings),
                     child: Wrap(
@@ -76,16 +76,18 @@ class DashboardScreen extends StatelessWidget {
                           constraints: const BoxConstraints(
                               minWidth: 160, maxWidth: 220),
                           child: SizedBox(
-                            height: 44,
+                            height: VxTokens.hitTarget,
                             child: OutlinedButton.icon(
                               onPressed: () => context.go(VxRoutes.evaluate),
                               icon: const Icon(Icons.lightbulb_outline, size: 17),
                               label: const Text('Evaluate idea'),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                side: const BorderSide(color: Colors.white70),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(13)),
+                                foregroundColor: VxTokens.onBrand(context),
+                              side: BorderSide(
+                                color: VxTokens.onBrand(context)
+                                    .withValues(alpha: 0.7)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: VxRadius.mdAll),
                               ),
                             ),
                           ),
@@ -94,16 +96,18 @@ class DashboardScreen extends StatelessWidget {
                           constraints: const BoxConstraints(
                               minWidth: 160, maxWidth: 220),
                           child: SizedBox(
-                            height: 44,
+                            height: VxTokens.hitTarget,
                             child: OutlinedButton.icon(
                               onPressed: () => context.go(VxRoutes.companies),
                               icon: const Icon(Icons.business_outlined, size: 17),
                               label: const Text('Browse companies'),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                side: const BorderSide(color: Colors.white70),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(13)),
+                                foregroundColor: VxTokens.onBrand(context),
+                              side: BorderSide(
+                                color: VxTokens.onBrand(context)
+                                    .withValues(alpha: 0.7)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: VxRadius.mdAll),
                               ),
                             ),
                           ),
@@ -112,7 +116,7 @@ class DashboardScreen extends StatelessWidget {
                     ),
                   ),
                   _decisionDesk(context, data, topCategory),
-                  _metrics(data, wide),
+                  _metrics(context, data, wide),
                   if (wide)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,7 +152,7 @@ class DashboardScreen extends StatelessWidget {
   }
 
   String _heroSubtitle(SettingsStore settings) {
-    final base = 'Turn local founder feedback into a clear next decision.';
+    final base = 'Turn community feedback into a clear next decision.';
     final updated = settings.lastUpdated.value;
     return updated == null
         ? base
@@ -165,11 +169,7 @@ class DashboardScreen extends StatelessWidget {
     final score = data.averageViability.round().clamp(0, 100);
     final positive = data.sentimentMomentum >= 0;
     final verdict = score >= 70 ? 'GO' : score >= 50 ? 'TWEAK' : 'RECONSIDER';
-    final verdictColor = score >= 70
-        ? VxColors.positive
-        : score >= 50
-            ? VxColors.warning
-            : VxColors.negative;
+    final verdictColor = VxTokens.forVerdict(context, verdict);
 
     return VxTonalCard(
       padding: const EdgeInsets.all(VxTokens.spaceLg),
@@ -242,8 +242,8 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(height: VxTokens.spaceSm),
                 Text(
                   'Your ${data.evaluationCount} saved ideas average $score / 100. '
-                  'Evidence comes from ${data.totalReviews} local reviews — '
-                  'nothing is fetched from the network.',
+                  'Evidence comes from ${data.totalReviews} stored reviews — '
+                  'every signal stays explainable.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: VxTokens.muted(context),
                       ),
@@ -273,32 +273,32 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _metrics(DashboardData data, bool wide) {
+  Widget _metrics(BuildContext context, DashboardData data, bool wide) {
     final columns = wide ? 4 : 2;
     final tiles = <Widget>[
       VxMetricTile(
         value: '${data.totalCompanies}',
         label: 'Companies',
         icon: Icons.business,
-        color: VxColors.primary,
+        color: VxTokens.primary(context),
       ),
       VxMetricTile(
         value: '${data.totalReviews}',
         label: 'Reviews',
         icon: Icons.rate_review,
-        color: VxColors.tertiary,
+        color: VxTokens.warning(context),
       ),
       VxMetricTile(
         value: '${data.evaluationCount}',
         label: 'Evaluations',
         icon: Icons.analytics,
-        color: VxColors.secondary,
+        color: VxTokens.positive(context),
       ),
       VxMetricTile(
         value: data.averageViability.toInt().toString(),
         label: 'Avg. viability',
         icon: Icons.speed,
-        color: VxColors.warning,
+        color: VxTokens.warning(context),
       ),
     ];
 
@@ -337,7 +337,7 @@ class DashboardScreen extends StatelessWidget {
             icon: Icons.insert_chart_outlined,
             title: 'Sentiment by category',
             subtitle: topCategory == null
-                ? 'Reviews are scored on-device'
+                ? 'Signals from stored reviews'
                 : '${topCategory.category} leads at '
                     '${(topCategory.averageSentiment * 100).round()}%',
           ),
@@ -368,7 +368,7 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(height: VxTokens.spaceSm),
           VxSparkline(
             values: values,
-            color: momentum >= 0 ? VxColors.primary : VxColors.negativeBright,
+            color: VxTokens.forSentiment(context, momentum),
             height: 64,
           ),
           const SizedBox(height: VxTokens.spaceXs),
@@ -482,7 +482,7 @@ class DashboardScreen extends StatelessWidget {
                       key: ValueKey('unwatch-${summary.company.id}'),
                       tooltip: 'Remove from watchlist',
                       icon: const Icon(Icons.bookmark),
-                      color: VxColors.primary,
+                      color: VxTokens.primary(context),
                       onPressed: () => context
                           .read<SettingsStore>()
                           .toggleWatchlist(summary.company.id),
@@ -508,9 +508,9 @@ class DashboardScreen extends StatelessWidget {
         VxSectionHeader(
           icon: Icons.forum_outlined,
           title: 'Latest feedback',
-          subtitle: 'Most recent reviews in your local database',
+          subtitle: 'Most recent feedback from the community',
           actionLabel: 'See all',
-          onAction: () => context.go(VxRoutes.companies),
+          onAction: () => context.go(VxRoutes.feedback),
         ),
         const SizedBox(height: VxTokens.spaceSm),
         if (reviews.isEmpty)
