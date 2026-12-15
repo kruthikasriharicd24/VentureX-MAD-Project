@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/core/supabase_service.dart';
+import 'package:venturex/core/validator.dart';
+import 'package:venturex/data/cloud_models.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/data/repository.dart';
 import 'package:venturex/data/seed.dart';
@@ -11,6 +15,23 @@ import 'package:venturex/logic/sentiment.dart';
 import 'package:venturex/logic/trends.dart';
 import 'package:venturex/logic/types.dart';
 import 'package:venturex/logic/viability_v2.dart';
+
+/// Result of a sign-in, registration or recovery action.
+///
+/// `error` means nothing changed and the form should stay open. `notice` means
+/// the action succeeded but still needs the user (for example confirming the
+/// email before the first sign-in).
+class AuthAttempt {
+  const AuthAttempt.success()
+      : error = null,
+        notice = null;
+  const AuthAttempt.failure(this.error) : notice = null;
+  const AuthAttempt.notice(this.notice) : error = null;
+
+  final String? error;
+  final String? notice;
+  bool get isSuccess => error == null;
+}
 
 /// Application-wide controller. Owns the repository, session and all derived
 /// read models used by the screens.
@@ -30,6 +51,15 @@ class AppState extends ChangeNotifier {
   String? initializationError;
   UserEntity? user;
   bool demoMode = false;
+
+  /// Set by Supabase's `passwordRecovery` event so the router can hold the
+  /// person on the "choose a new password" screen.
+  bool passwordRecovery = false;
+
+  DateTime? accountCreatedAt;
+  DateTime? profileUpdatedAt;
+
+  StreamSubscription<AuthState>? _authSubscription;
 
   DashboardData? _dashboardCache;
   List<CompanyEntity>? _cachedCompanies;
@@ -59,10 +89,25 @@ class AppState extends ChangeNotifier {
       if (cloud != null && cloud.isReady) {
         // Local SQLite stays available as a cache, but the signed-in identity
         // comes from Supabase Auth whenever the cloud workspace is configured.
-        final authUser = cloud.client?.auth.currentUser;
-        user = authUser == null ? null : _fromAuthUser(authUser);
+        _listenToAuthChanges();
+        await _applyAuthUser(cloud.client?.auth.currentUser);
+        // The launch link may have been exchanged before the auth listener
+        // existed; the service records it independently.
+        if (cloud.recoveryPending) passwordRecovery = true;
       } else {
-        user = await repository.currentUser;
+        final restored = await repository.currentUser;
+        user = restored;
+        if (restored != null && SeedData.isSeedEmail(restored.email)) {
+          // Never reopen the app as a bundled showcase account. The demo login
+          // remains available for one session, then the next launch asks for
+          // the person's own name, email and password.
+          await repository.logout();
+          user = null;
+        }
+        accountCreatedAt = restored == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(restored.createdAt);
+        profileUpdatedAt = null;
       }
       demoMode = _settings?.demoMode.value ?? false;
       initialized = true;
@@ -75,22 +120,100 @@ class AppState extends ChangeNotifier {
 
   bool get isSignedIn => user != null;
 
-  bool get isCloudSignedIn => _supabase?.isReady ?? false;
+  /// Stable account identifier shown on the profile screen. Cloud accounts use
+  /// the Supabase `auth.users` UUID; local accounts fall back to the SQLite id.
+  String get accountId =>
+      _supabase?.client?.auth.currentUser?.id ??
+      (user == null ? '' : user!.id.toString());
 
-  UserEntity _fromAuthUser(User authUser) {
+  /// True only when a cloud session is actually active, not merely configured.
+  bool get isCloudSignedIn => _supabase?.client?.auth.currentUser != null;
+
+  /// Keeps the app-level session in step with Supabase: token refresh, sign-out
+  /// from another screen, profile metadata updates and recovery links.
+  void _listenToAuthChanges() {
+    final client = _supabase?.client;
+    if (client == null) return;
+    _authSubscription ??= client.auth.onAuthStateChange.listen((state) {
+      final event = state.event;
+      if (event == AuthChangeEvent.signedOut) {
+        user = null;
+        accountCreatedAt = null;
+        profileUpdatedAt = null;
+        passwordRecovery = false;
+        notifyListeners();
+        return;
+      }
+      if (event == AuthChangeEvent.passwordRecovery) {
+        passwordRecovery = true;
+        final authUser = state.session?.user ?? client.auth.currentUser;
+        if (authUser != null) {
+          // Set the identity synchronously so the router can open the reset
+          // screen without a one-frame bounce through the login page.
+          user = _fromAuthUser(authUser, null);
+          unawaited(_applyAuthUser(authUser));
+        }
+        notifyListeners();
+        return;
+      }
+      if (event == AuthChangeEvent.initialSession ||
+          event == AuthChangeEvent.signedIn ||
+          event == AuthChangeEvent.tokenRefreshed ||
+          event == AuthChangeEvent.userUpdated) {
+        final authUser = state.session?.user ?? client.auth.currentUser;
+        if (authUser != null) {
+          unawaited(_applyAuthUser(authUser));
+        }
+      }
+    });
+  }
+
+  /// Loads the public profile row and projects it into the UI model. Falling
+  /// back to auth metadata keeps sign-in usable if the profile query is briefly
+  /// unavailable, but the row remains the source of truth.
+  Future<void> _applyAuthUser(User? authUser) async {
+    if (authUser == null) {
+      user = null;
+      accountCreatedAt = null;
+      profileUpdatedAt = null;
+      notifyListeners();
+      return;
+    }
+    CloudProfile? profile;
+    try {
+      profile = await _supabase?.fetchProfile(authUser.id);
+    } catch (_) {
+      profile = null;
+    }
+    user = _fromAuthUser(authUser, profile);
+    accountCreatedAt =
+        profile?.createdAt ?? DateTime.tryParse(authUser.createdAt);
+    profileUpdatedAt = profile?.updatedAt;
+    notifyListeners();
+  }
+
+  UserEntity _fromAuthUser(User authUser, CloudProfile? profile) {
     final email = authUser.email ?? '';
-    final displayName = authUser.userMetadata?['display_name'] as String?;
+    final metadataName = authUser.userMetadata?['display_name'] as String?;
+    final candidate = (profile?.displayName ?? metadataName ?? '').trim();
+    final fallback = email.split('@').first.trim();
+    final displayName =
+        candidate.isNotEmpty ? candidate : (fallback.isEmpty ? 'Founder' : fallback);
     return UserEntity(
       id: authUser.id.hashCode,
       email: email,
       passwordHash: 'supabase-auth',
       salt: '',
-      displayName: (displayName ?? email.split('@').first).trim().isEmpty
-          ? 'Founder'
-          : (displayName ?? email.split('@').first).trim(),
+      displayName: displayName,
       createdAt: DateTime.tryParse(authUser.createdAt)?.millisecondsSinceEpoch ??
           DateTime.now().millisecondsSinceEpoch,
     );
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> setDemoMode(bool value) async {
@@ -262,8 +385,7 @@ class AppState extends ChangeNotifier {
 
   // ---------- writes ----------
 
-  /// Returns null on success, otherwise the inline error to show the user.
-  Future<String?> login(String email, String password) async {
+  Future<AuthAttempt> login(String email, String password) async {
     final cloud = _supabase;
     if (cloud != null && cloud.isReady) {
       try {
@@ -272,55 +394,186 @@ class AppState extends ChangeNotifier {
           password: password,
         );
         final authUser = response.user;
-        if (authUser == null) return 'Sign in failed. Check your details.';
-        user = _fromAuthUser(authUser);
-        notifyListeners();
-        return null;
+        if (authUser == null) {
+          return const AuthAttempt.failure('Sign in failed. Check your details.');
+        }
+        await _applyAuthUser(authUser);
+        return const AuthAttempt.success();
       } on AuthException catch (e) {
-        return e.message.isEmpty ? 'Could not sign in right now.' : e.message;
+        return AuthAttempt.failure(
+          e.message.isEmpty ? 'Could not sign in right now.' : e.message,
+        );
       } catch (_) {
-        return 'Could not reach the cloud workspace. Check your connection.';
+        return const AuthAttempt.failure(
+          'Could not reach the cloud workspace. Check your connection.',
+        );
       }
     }
     final result = await repository.login(email, password);
     if (result.isOk) {
       user = result.value;
+      accountCreatedAt = DateTime.fromMillisecondsSinceEpoch(
+        result.value!.createdAt,
+      );
       notifyListeners();
-      return null;
+      return const AuthAttempt.success();
     }
-    return result.error;
+    return AuthAttempt.failure(result.error);
   }
 
-  Future<String?> register(String name, String email, String password) async {
+  Future<AuthAttempt> register(
+    String name,
+    String email,
+    String password,
+  ) async {
+    final cleanName = Validator.sanitize(name);
+    final cleanEmail = Validator.sanitize(email).toLowerCase();
+    final nameError = Validator.displayName(cleanName);
+    if (nameError != null) return AuthAttempt.failure(nameError);
+    final emailError = Validator.email(cleanEmail);
+    if (emailError != null) return AuthAttempt.failure(emailError);
+    final passwordError = Validator.password(password);
+    if (passwordError != null) return AuthAttempt.failure(passwordError);
+
     final cloud = _supabase;
     if (cloud != null && cloud.isReady) {
       try {
         final response = await cloud.client!.auth.signUp(
-          email: email.trim(),
+          email: cleanEmail,
           password: password,
-          data: {'display_name': name.trim()},
+          data: {'display_name': cleanName},
         );
         if (response.session == null) {
-          return 'Account created. Check your email to confirm, then sign in.';
+          return const AuthAttempt.notice(
+            'Account created. Check your email to confirm, then sign in.',
+          );
         }
         final authUser = response.user;
-        if (authUser == null) return 'Could not create your account.';
-        user = _fromAuthUser(authUser);
-        notifyListeners();
-        return null;
+        if (authUser == null) {
+          return const AuthAttempt.failure('Could not create your account.');
+        }
+        await _applyAuthUser(authUser);
+        return const AuthAttempt.success();
       } on AuthException catch (e) {
-        return e.message.isEmpty ? 'Could not create your account.' : e.message;
+        return AuthAttempt.failure(
+          e.message.isEmpty ? 'Could not create your account.' : e.message,
+        );
       } catch (_) {
-        return 'Could not reach the cloud workspace. Check your connection.';
+        return const AuthAttempt.failure(
+          'Could not reach the cloud workspace. Check your connection.',
+        );
       }
     }
     final result = await repository.register(name, email, password);
     if (result.isOk) {
       user = result.value;
+      accountCreatedAt = DateTime.fromMillisecondsSinceEpoch(
+        result.value!.createdAt,
+      );
       notifyListeners();
-      return null;
+      return const AuthAttempt.success();
     }
-    return result.error;
+    return AuthAttempt.failure(result.error);
+  }
+
+  /// Sends a Supabase recovery email. Local accounts have no mailbox, so the
+  /// offline workspace explains the limitation instead of pretending to send.
+  Future<AuthAttempt> requestPasswordReset(String email) async {
+    final cleanEmail = Validator.sanitize(email).toLowerCase();
+    final error = Validator.email(cleanEmail);
+    if (error != null) return AuthAttempt.failure(error);
+
+    final cloud = _supabase;
+    if (cloud == null || !cloud.isReady) {
+      return const AuthAttempt.notice(
+        'Password reset links need the cloud workspace. Sign in with the '
+        'password you chose, or use the demo account on this device.',
+      );
+    }
+    try {
+      await cloud.requestPasswordReset(cleanEmail);
+      return const AuthAttempt.notice(
+        'Reset link sent. Open it on this device to choose a new password.',
+      );
+    } on AuthException catch (e) {
+      return AuthAttempt.failure(
+        e.message.isEmpty ? 'Could not send the reset email.' : e.message,
+      );
+    } catch (_) {
+      return const AuthAttempt.failure(
+        'Could not send the reset email. Check your connection.',
+      );
+    }
+  }
+
+  /// Applies a new password to the recovery session opened by the email link.
+  Future<AuthAttempt> updatePassword(String password) async {
+    final error = Validator.password(password);
+    if (error != null) return AuthAttempt.failure(error);
+    final cloud = _supabase;
+    if (cloud == null || !cloud.isReady) {
+      return const AuthAttempt.failure(
+        'Changing a password needs the cloud workspace.',
+      );
+    }
+    try {
+      await cloud.updatePassword(password);
+      passwordRecovery = false;
+      notifyListeners();
+      return const AuthAttempt.success();
+    } on AuthException catch (e) {
+      return AuthAttempt.failure(
+        e.message.isEmpty ? 'Could not update the password.' : e.message,
+      );
+    } catch (_) {
+      return const AuthAttempt.failure(
+        'Could not update the password. Check your connection.',
+      );
+    }
+  }
+
+  /// Renames the signed-in founder. In cloud mode the public profile row is
+  /// updated first, then auth metadata, so other screens see the new name.
+  Future<AuthAttempt> updateProfileName(String name) async {
+    final current = user;
+    if (current == null) return const AuthAttempt.failure('Please sign in again');
+    final clean = Validator.sanitize(name);
+    final error = Validator.displayName(clean);
+    if (error != null) return AuthAttempt.failure(error);
+
+    final cloud = _supabase;
+    final authUser = cloud?.client?.auth.currentUser;
+    if (cloud != null && cloud.isReady && authUser != null) {
+      try {
+        await cloud.updateDisplayName(authUser.id, clean);
+        CloudProfile? profile;
+        try {
+          profile = await cloud.fetchProfile(authUser.id);
+        } catch (_) {
+          profile = null;
+        }
+        final saved = profile?.displayName ?? '';
+        user = current.copyWith(displayName: saved.isEmpty ? clean : saved);
+        profileUpdatedAt = profile?.updatedAt ?? DateTime.now();
+        notifyListeners();
+        return const AuthAttempt.success();
+      } on AuthException catch (e) {
+        return AuthAttempt.failure(
+          e.message.isEmpty ? 'Could not update your profile.' : e.message,
+        );
+      } catch (_) {
+        return const AuthAttempt.failure(
+          'Could not update your profile. Check your connection.',
+        );
+      }
+    }
+
+    final result = await repository.updateDisplayName(current.id, clean);
+    if (!result.isOk) return AuthAttempt.failure(result.error);
+    user = result.value;
+    profileUpdatedAt = DateTime.now();
+    notifyListeners();
+    return const AuthAttempt.success();
   }
 
   Future<void> logout() async {
@@ -328,6 +581,9 @@ class AppState extends ChangeNotifier {
     if (cloud != null && cloud.isReady) await cloud.signOut();
     await repository.logout();
     user = null;
+    accountCreatedAt = null;
+    profileUpdatedAt = null;
+    passwordRecovery = false;
     notifyListeners();
   }
 

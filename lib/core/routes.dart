@@ -22,6 +22,7 @@ class VxRoutes {
   static const String onboarding = VxOnboardingRoute.routePath;
   static const String login = VxLoginRoute.routePath;
   static const String register = VxRegisterRoute.routePath;
+  static const String resetPassword = VxResetPasswordRoute.routePath;
   static const String home = VxHomeRoute.routePath;
   static const String companies = VxCompaniesRoute.routePath;
   static const String evaluate = VxEvaluateRoute.routePath;
@@ -73,11 +74,20 @@ GoRouter buildRouter(AppState app, {SettingsStore? settings}) {
       final isAuthPage =
           location == VxRoutes.login || location == VxRoutes.register;
       final isOnboarding = location == VxRoutes.onboarding;
+      final isReset = location == VxRoutes.resetPassword;
+      // A recovery email signs the person in with a short-lived session. Keep
+      // them on the reset screen until a new password is saved.
+      if (app.passwordRecovery && !isReset) return VxRoutes.resetPassword;
+      if (isReset && !app.isSignedIn) return VxRoutes.login;
       if (isOnboarding && settings?.onboardingComplete.value == true) {
         return app.isSignedIn ? VxRoutes.home : VxRoutes.login;
       }
-      if (!app.isSignedIn && !isAuthPage && !isOnboarding) return VxRoutes.login;
-      if (app.isSignedIn && (isAuthPage || isOnboarding)) return VxRoutes.home;
+      if (!app.isSignedIn && !isAuthPage && !isOnboarding && !isReset) {
+        return VxRoutes.login;
+      }
+      if (app.isSignedIn && (isAuthPage || isOnboarding) && !isReset) {
+        return VxRoutes.home;
+      }
       return null;
     },
     errorBuilder: (context, state) => Scaffold(
@@ -112,6 +122,10 @@ GoRouter buildRouter(AppState app, {SettingsStore? settings}) {
       GoRoute(
         path: VxRegisterRoute.routePath,
         builder: (context, state) => const VxRegisterRoute().build(state),
+      ),
+      GoRoute(
+        path: VxResetPasswordRoute.routePath,
+        builder: (context, state) => const VxResetPasswordRoute().build(state),
       ),
       ShellRoute(
         builder: (context, state, child) =>

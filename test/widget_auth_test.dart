@@ -56,4 +56,32 @@ void main() {
     expect(_controller(tester, 'Password').controller!.text, 'Demo1234');
     expect(find.text('Enter a valid email address'), findsNothing);
   });
+
+  testWidgets('registration asks for confirmation and blocks a mismatch',
+      (tester) async {
+    await _prepare(tester);
+    await tester.pumpWidget(_wrap(const AuthScreen(isRegister: true)));
+
+    await tester.enterText(_field('Full name'), 'Ava Sharma');
+    await tester.enterText(_field('Email'), 'ava@example.com');
+    await tester.enterText(_field('Password'), 'Founder123');
+    await tester.enterText(_field('Confirm password'), 'Founder124');
+    await tester.tap(find.text('Create account'));
+    await tester.pump();
+
+    expect(find.text('Passwords do not match'), findsOneWidget);
+    expect(_controller(tester, 'Confirm password').controller!.text,
+        'Founder124');
+  });
+
+  testWidgets('login exposes password recovery', (tester) async {
+    await _prepare(tester);
+    await tester.pumpWidget(_wrap(const AuthScreen(isRegister: false)));
+
+    expect(find.text('Forgot password?'), findsOneWidget);
+
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reset your password'), findsOneWidget);
+  });
 }

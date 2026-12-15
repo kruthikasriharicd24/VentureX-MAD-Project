@@ -27,6 +27,13 @@ void main() {
       expect(Validator.displayName('John3'), isNotNull);
     });
 
+    test('confirmation must match the password exactly', () {
+      expect(Validator.confirmPassword('Founder123', 'Founder123'), isNull);
+      expect(Validator.confirmPassword('Founder123', ''), isNotNull);
+      expect(Validator.confirmPassword('Founder123', 'founder123'), isNotNull);
+      expect(Validator.confirmPassword('Founder123', 'Founder123 '), isNotNull);
+    });
+
     test('rating must be one to five', () {
       for (var i = 1; i <= 5; i++) {
         expect(Validator.rating(i), isNull);

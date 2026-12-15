@@ -5,11 +5,16 @@ import 'package:sqflite/sqflite.dart';
 
 import 'package:venturex/data/models.dart';
 
-/// DAO layer over the single local SQLite file `venturex.db`.
+/// DAO layer over the single local SQLite file `venturex_flutter.db`.
 ///
 /// Schema v3 adds FTS4 indices, helpful votes, an analytics cache and the
 /// explainability columns written by the v2 scoring engine. The schema is
 /// exported to `docs/schema/venturex_v3.sql` for review.
+///
+/// The filename deliberately differs from the legacy Kotlin/Compose build,
+/// which also used package `com.venturex.app` with a Room database called
+/// `venturex.db`. Reusing that filename made the Flutter app open a Room
+/// schema, so it could never seed or authenticate correctly.
 class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
@@ -31,7 +36,8 @@ class AppDatabase {
     if (_db != null && _customPath == path) return;
     await _db?.close();
     _customPath = path;
-    final resolved = path ?? p.join(await getDatabasesPath(), 'venturex.db');
+    final resolved =
+        path ?? p.join(await getDatabasesPath(), 'venturex_flutter.db');
     _db = await openDatabase(
       resolved,
       version: schemaVersion,
@@ -287,6 +293,13 @@ class AppDatabase {
   Future<void> upgradeUserHash(int id, String salt, String hash) => db.update(
         'users',
         {'salt': salt, 'password_hash': hash},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+
+  Future<void> updateUserName(int id, String displayName) => db.update(
+        'users',
+        {'display_name': displayName},
         where: 'id = ?',
         whereArgs: [id],
       );

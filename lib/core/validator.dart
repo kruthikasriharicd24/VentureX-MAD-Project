@@ -43,6 +43,14 @@ class Validator {
     return null;
   }
 
+  /// Confirmation must match exactly. The comparison is case- and
+  /// whitespace-sensitive on purpose: a password is not a display name.
+  static String? confirmPassword(String password, String confirmation) {
+    if (confirmation.isEmpty) return 'Confirm your password';
+    if (confirmation != password) return 'Passwords do not match';
+    return null;
+  }
+
   static String? displayName(String value) {
     final clean = sanitize(value);
     if (clean.length < 2 || clean.length > 50) return 'Name must be 2-50 characters';

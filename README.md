@@ -49,7 +49,7 @@ Without credentials, the app uses the labelled local demo workspace with **25 co
 
 | Area | What it does |
 |---|---|
-| Cloud auth | Supabase Email register / login / logout with persisted session. Without credentials, the preserved local PBKDF2 + AES-GCM demo login remains available. |
+| Cloud auth | Supabase Email register (name, email, password, confirmation), login with password visibility, logout, password recovery and persisted sessions. Profile screen shows user id, email, account-created and profile-updated timestamps; full name is editable. Without credentials, the preserved local PBKDF2 + AES-GCM demo login remains available. |
 | Onboarding | First-run story, animated finite splash, typed `go_router` routes, predictive-back `PopScope`, edge-to-edge UI. |
 | Discovery | Editorial home with featured, trending and recent idea rails, debounced search, category chips and sort. Cloud-backed when configured; clearly labelled local demo otherwise. |
 | Publishing | Three-step idea form with category, problem, solution, audience, features and optional Supabase Storage cover upload. |

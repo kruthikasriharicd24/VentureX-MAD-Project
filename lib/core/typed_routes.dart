@@ -64,6 +64,16 @@ final class VxRegisterRoute extends VxTypedRoute {
   Widget build(GoRouterState state) => const AuthScreen(isRegister: true);
 }
 
+/// Recovery screen opened by the Supabase email deep link.
+final class VxResetPasswordRoute extends VxTypedRoute {
+  const VxResetPasswordRoute();
+  static const String routePath = '/reset-password';
+  @override
+  String get path => VxResetPasswordRoute.routePath;
+  @override
+  Widget build(GoRouterState state) => const ResetPasswordScreen();
+}
+
 final class VxHomeRoute extends VxTypedRoute {
   const VxHomeRoute();
   static const String routePath = '/';

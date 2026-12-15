@@ -143,3 +143,26 @@ class CreatorAnalytics {
     this.publishedCount = 0,
   });
 }
+
+/// Public profile row from `public.profiles`.
+///
+/// The table is created by the `handle_new_user` trigger, so a row exists for
+/// every Supabase account. The client only ever reads and updates its own row;
+/// RLS enforces that on the server.
+class CloudProfile {
+  final String id;
+  final String displayName;
+  final String? avatarUrl;
+  final String bio;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  const CloudProfile({
+    required this.id,
+    required this.displayName,
+    this.avatarUrl,
+    this.bio = '',
+    this.createdAt,
+    this.updatedAt,
+  });
+}

@@ -26,6 +26,7 @@ dependencies:
   path_provider: ^2.1.6
   encrypt: ^5.0.3
   supabase_flutter: ^2.18.3
+  app_links: ^7.2.2
   cached_network_image: ^4.0.7
   image_picker: ^1.2.4
   storage_client: ^2.8.1

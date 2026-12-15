@@ -11,6 +11,12 @@ class SeedData {
     'EdTech', 'FinTech', 'Food Delivery', 'HealthTech', 'E-commerce', 'Mobility', 'SaaS'
   ];
 
+  /// True for the six bundled showcase accounts. Those accounts are demo-only,
+  /// so their sign-in session is intentionally not restored on a cold start:
+  /// the app should ask for real details rather than reopening as Demo Founder.
+  static bool isSeedEmail(String email) =>
+      _users.any((user) => user.email == email.trim().toLowerCase());
+
   /// Pre-computed PBKDF2-HMAC-SHA256 hashes (60 000 iterations, 32-byte key).
   /// They are generated once at build time so first launch inserts six users
   /// without running six pure-Dart KDFs on the UI isolate — that alone shaved

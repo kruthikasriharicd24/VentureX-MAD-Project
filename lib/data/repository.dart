@@ -140,6 +140,22 @@ class AppRepository {
     return RepoResult.ok(user);
   }
 
+  /// Local-only profile rename. Cloud profiles are updated through Supabase so
+  /// the community row and auth metadata stay in sync.
+  Future<RepoResult<UserEntity>> updateDisplayName(int userId, String name) async {
+    final clean = Validator.sanitize(name);
+    final error = Validator.displayName(clean);
+    if (error != null) return RepoResult.fail(error);
+    try {
+      await _db.updateUserName(userId, clean);
+      final user = await _db.findUserById(userId);
+      if (user == null) return RepoResult.fail('Account not found');
+      return RepoResult.ok(user);
+    } catch (_) {
+      return RepoResult.fail('Could not update your profile');
+    }
+  }
+
   // ---------- companies ----------
 
   Future<RepoResult<CompanyEntity>> addCompany(

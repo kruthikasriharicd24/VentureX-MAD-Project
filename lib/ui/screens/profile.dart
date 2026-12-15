@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -18,7 +18,7 @@ class ProfileScreen extends StatelessWidget {
   void _showFailure(BuildContext context, String message) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: VxColors.negative),
+      SnackBar(content: Text(message), backgroundColor: VxTokens.negative(context)),
     );
   }
 
@@ -74,6 +74,55 @@ class ProfileScreen extends StatelessWidget {
     if (context.mounted) context.go(VxRoutes.login);
   }
 
+  String _formatDate(DateTime? value) {
+    if (value == null) return 'Not recorded';
+    final local = value.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${local.year}-${two(local.month)}-${two(local.day)} '
+        '${two(local.hour)}:${two(local.minute)}';
+  }
+
+  Future<void> _editName(BuildContext context, AppState app) async {
+    final controller = TextEditingController(text: app.user?.displayName ?? '');
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Full name'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Full name',
+            hintText: 'Ada Lovelace',
+          ),
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || !context.mounted) return;
+    final attempt = await app.updateProfileName(name);
+    if (!context.mounted) return;
+    if (attempt.error != null) {
+      _showFailure(context, attempt.error!);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile updated.')),
+      );
+    }
+  }
+
   Future<void> _toggleBiometrics(BuildContext context, bool enabled) async {
     final settings = context.read<SettingsStore>();
     if (enabled) {
@@ -98,340 +147,410 @@ class ProfileScreen extends StatelessWidget {
     if (user == null) return const SizedBox();
 
     final steps = [
-      ('Sentiment', 'Each review becomes a positive, mixed or negative signal.', VxColors.primary),
+      ('Sentiment', 'Each review becomes a positive, mixed or negative signal.', VxTokens.primary(context)),
       ('Aspects', 'Price, UX, support and reliability are checked separately.', VxColors.tertiary),
-      ('TF-IDF', 'Your idea text is compared with every company description.', VxColors.secondary),
-      ('Weighted score', 'Demand, gaps, competition and feasibility form one verdict.', VxColors.brandEnd),
+      ('TF-IDF', 'Your idea text is compared with every company description.', VxTokens.warning(context)),
+      ('Weighted score', 'Demand, gaps, competition and feasibility form one verdict.', VxTokens.positive(context)),
     ];
 
     return ListView(
-      padding: const EdgeInsets.all(VxSpacing.md),
+      padding: const EdgeInsets.all(VxTokens.spaceMd),
       children: [
-        VxHero(
-          eyebrow: 'FOUNDER WORKSPACE',
-          title: user.displayName,
-          subtitle: user.email,
-          child: Row(
-            children: [
-              const BrandMark(size: 44),
-              const SizedBox(width: VxSpacing.sm),
-              const VxSentimentPill(
-                label: 'FOUNDER ACCOUNT',
-                icon: Icons.verified_outlined,
-                color: Colors.white,
-              ),
-              const Spacer(),
-              Text('Signed in as',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.78),
-                      )),
-            ],
-          ),
-        ),
-        const SizedBox(height: VxSpacing.md),
-        LayoutBuilder(
-          builder: (context, constraints) => Wrap(
-            spacing: VxSpacing.md,
-            runSpacing: VxSpacing.md,
-            children: [
-              SizedBox(
-                width: constraints.maxWidth >= 720
-                    ? (constraints.maxWidth - VxSpacing.md * 2) / 3
-                    : constraints.maxWidth,
-                child: VxMetricTile(
-                  value: '${app.companies.length}',
-                  label: 'Companies',
-                  icon: Icons.business_outlined,
-                ),
-              ),
-              SizedBox(
-                width: constraints.maxWidth >= 720
-                    ? (constraints.maxWidth - VxSpacing.md * 2) / 3
-                    : constraints.maxWidth,
-                child: VxMetricTile(
-                  value: '${app.reviews.length}',
-                  label: 'Reviews',
-                  icon: Icons.rate_review_outlined,
-                ),
-              ),
-              SizedBox(
-                width: constraints.maxWidth >= 720
-                    ? (constraints.maxWidth - VxSpacing.md * 2) / 3
-                    : constraints.maxWidth,
-                child: VxMetricTile(
-                  value: '${app.evaluations.length}',
-                  label: 'Evaluations',
-                  icon: Icons.analytics_outlined,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: VxSpacing.md),
-        VxTonalCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              VxSectionHeader(
-                title: 'Workspace',
-                subtitle: VxConfig.workspaceLabel,
-                icon: Icons.space_dashboard_outlined,
-              ),
-              const SizedBox(height: VxSpacing.sm),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.auto_stories_outlined),
-                title: const Text('Publish an idea'),
-                subtitle: const Text('Share your story with the community'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.go(VxRoutes.publish),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.dashboard_outlined),
-                title: const Text('Creator dashboard'),
-                subtitle: const Text('Real reviews, ratings and feedback'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.go(VxRoutes.creator),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.analytics_outlined),
-                title: const Text('Feedback analytics'),
-                subtitle: const Text('Signals calculated from stored reviews'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.go(VxRoutes.feedback),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.notifications_none),
-                title: const Text('Notifications'),
-                subtitle: const Text('Activity from your connected workspace'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.go(VxRoutes.notifications),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.storage_outlined),
-                title: const Text('Local decision desk'),
-                subtitle: const Text('Preserved evaluator history and charts'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.go(VxRoutes.dashboard),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: VxSpacing.md),
-        VxTonalCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: VxColors.secondary.withValues(alpha: 0.13),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: const Icon(Icons.auto_awesome,
-                        color: VxColors.secondary, size: 22),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: VxTokens.maxContentWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                VxHero(
+                  eyebrow: 'FOUNDER WORKSPACE',
+                  title: user.displayName,
+                  subtitle: user.email,
+                  child: Wrap(
+                    spacing: VxTokens.spaceSm,
+                    runSpacing: VxTokens.spaceSm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const BrandMark(size: 44),
+                      VxSentimentPill(
+                        label: 'FOUNDER ACCOUNT',
+                        icon: Icons.verified_outlined,
+                        color: VxTokens.onBrand(context),
+                      ),
+                      VxSentimentPill(
+                        label: VxConfig.workspaceLabel.toUpperCase(),
+                        icon: VxConfig.isCloudConfigured
+                            ? Icons.cloud_done_outlined
+                            : Icons.lock_outline,
+                        color: VxTokens.onBrand(context),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: VxSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Run demo evaluation',
-                            style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Loads a pre-filled idea and runs the evaluator instantly. '
-                          'The 25 seeded companies and 150 reviews are always available.',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: VxColors.muted),
+                ),
+                const SizedBox(height: VxTokens.spaceLg),
+                LayoutBuilder(
+                  builder: (context, constraints) => Wrap(
+                    spacing: VxTokens.spaceMd,
+                    runSpacing: VxTokens.spaceMd,
+                    children: [
+                      SizedBox(
+                        width: constraints.maxWidth >= 720
+                            ? (constraints.maxWidth - VxTokens.spaceMd * 2) / 3
+                            : constraints.maxWidth,
+                        child: VxMetricTile(
+                          value: '${app.companies.length}',
+                          label: 'Companies',
+                          icon: Icons.business_outlined,
+                          color: VxTokens.primary(context),
                         ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: VxSpacing.md),
-              VxGradientButton(
-                label: 'Run demo evaluation',
-                icon: Icons.play_arrow,
-                onPressed: () => _runDemo(context),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: VxSpacing.md),
-        VxTonalCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: VxColors.primary.withValues(alpha: 0.13),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: const Icon(Icons.play_arrow,
-                        color: VxColors.primary, size: 22),
-                  ),
-                  const SizedBox(width: VxSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Explore the sample idea',
-                            style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Open the pre-filled idea in the editor, tweak the inputs, '
-                          'then evaluate it yourself.',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: VxColors.muted),
+                      ),
+                      SizedBox(
+                        width: constraints.maxWidth >= 720
+                            ? (constraints.maxWidth - VxTokens.spaceMd * 2) / 3
+                            : constraints.maxWidth,
+                        child: VxMetricTile(
+                          value: '${app.reviews.length}',
+                          label: 'Reviews',
+                          icon: Icons.rate_review_outlined,
+                          color: VxTokens.warning(context),
                         ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: VxSpacing.md),
-              VxGradientButton(
-                label: 'Open sample idea in form',
-                icon: Icons.edit_note,
-                brush: VxColors.brandGradient,
-                onPressed: () => _openSample(context),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: VxSpacing.md),
-        VxTonalCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Demo mode',
-                    style: Theme.of(context).textTheme.titleSmall),
-                subtitle: Text(
-                  'Highlight the pre-filled sample idea in the evaluator.',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: VxColors.muted),
-                ),
-                value: app.demoMode,
-                onChanged: (value) => app.setDemoMode(value),
-              ),
-              const Divider(height: VxSpacing.lg),
-              VxSectionHeader(
-                  title: 'Appearance & privacy',
-                  subtitle: 'Preferences are stored in your workspace'),
-              const SizedBox(height: VxSpacing.sm),
-              VxSegmented<VxThemeMode>(
-                values: VxThemeMode.values,
-                selected: settings.themeMode.value,
-                onChanged: settings.setThemeMode,
-                labelBuilder: (mode) => switch (mode) {
-                  VxThemeMode.system => 'System',
-                  VxThemeMode.light => 'Light',
-                  VxThemeMode.dark => 'Dark',
-                },
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Material You colors'),
-                subtitle: const Text('Use the wallpaper palette on Android 12+'),
-                value: settings.dynamicColor.value,
-                onChanged: (value) => settings.setDynamicColor(value),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Biometric unlock'),
-                subtitle: const Text('Optional; the app works without it'),
-                value: settings.biometrics.value,
-                onChanged: (value) => _toggleBiometrics(context, value),
-              ),
-              if (settings.lastUpdated.value != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: VxSpacing.sm),
-                  child: Text(
-                    'Analytics last updated: ${settings.lastUpdated.value}',
-                    style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                      SizedBox(
+                        width: constraints.maxWidth >= 720
+                            ? (constraints.maxWidth - VxTokens.spaceMd * 2) / 3
+                            : constraints.maxWidth,
+                        child: VxMetricTile(
+                          value: '${app.evaluations.length}',
+                          label: 'Evaluations',
+                          icon: Icons.analytics_outlined,
+                          color: VxTokens.positive(context),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              const Divider(height: VxSpacing.lg),
-              VxSectionHeader(
-                  title: 'How it works',
-                  subtitle: 'Four steps to an explainable verdict'),
-              const SizedBox(height: VxSpacing.md),
-              ...steps.asMap().entries.map(
-                    (entry) => Padding(
-                      padding: EdgeInsets.only(
-                          bottom: entry.key == steps.length - 1 ? 0 : VxSpacing.md),
-                      child: Row(
+                const SizedBox(height: VxTokens.spaceLg),
+                VxTonalCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      VxSectionHeader(
+                        title: 'Account',
+                        subtitle: VxConfig.isCloudConfigured
+                            ? 'Synced with Supabase Auth'
+                            : 'Stored on this device',
+                        icon: Icons.person_outline,
+                      ),
+                      const SizedBox(height: VxTokens.spaceSm),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.badge_outlined),
+                        title: const Text('Full name'),
+                        subtitle: Text(user.displayName),
+                        trailing: TextButton(
+                          onPressed: () => _editName(context, app),
+                          child: const Text('Edit'),
+                        ),
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.mail_outline),
+                        title: const Text('Email'),
+                        subtitle: Text(user.email),
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.fingerprint),
+                        title: const Text('User ID'),
+                        subtitle: SelectableText(
+                          app.accountId,
+                          style: VxType.caption(
+                            context,
+                            color: VxTokens.muted(context),
+                          ).copyWith(fontFamily: 'monospace'),
+                        ),
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.event_available_outlined),
+                        title: const Text('Account created'),
+                        subtitle: Text(_formatDate(app.accountCreatedAt)),
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.update),
+                        title: const Text('Profile updated'),
+                        subtitle: Text(_formatDate(app.profileUpdatedAt)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: VxTokens.spaceMd),
+                VxTonalCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      VxSectionHeader(
+                        title: 'Workspace',
+                        subtitle: VxConfig.workspaceLabel,
+                        icon: Icons.space_dashboard_outlined,
+                      ),
+                      const SizedBox(height: VxTokens.spaceSm),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.auto_stories_outlined),
+                        title: const Text('Publish an idea'),
+                        subtitle: const Text('Share your story with the community'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.go(VxRoutes.publish),
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.dashboard_outlined),
+                        title: const Text('Creator dashboard'),
+                        subtitle: const Text('Real reviews, ratings and feedback'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.go(VxRoutes.creator),
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.analytics_outlined),
+                        title: const Text('Feedback analytics'),
+                        subtitle: const Text('Signals calculated from stored reviews'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.go(VxRoutes.feedback),
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.notifications_none),
+                        title: const Text('Notifications'),
+                        subtitle: const Text('Activity from your connected workspace'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.go(VxRoutes.notifications),
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.storage_outlined),
+                        title: const Text('Local decision desk'),
+                        subtitle: const Text('Preserved evaluator history and charts'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.go(VxRoutes.dashboard),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: VxTokens.spaceMd),
+                VxTonalCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          RankBadge(rank: entry.key + 1, color: entry.value.$3),
-                          const SizedBox(width: VxSpacing.md),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: VxTokens.primary(context).withValues(alpha: 0.12),
+                              borderRadius: VxRadius.smAll,
+                            ),
+                            child: Icon(Icons.auto_awesome,
+                                color: VxTokens.primary(context), size: 22),
+                          ),
+                          const SizedBox(width: VxTokens.spaceMd),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(entry.value.$1,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.copyWith(fontWeight: FontWeight.w700)),
-                                const SizedBox(height: 3),
-                                Text(entry.value.$2,
-                                    style: Theme.of(context).textTheme.bodySmall),
+                                Text('Run demo evaluation',
+                                    style: VxType.cardTitle(context)),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Loads a pre-filled idea and runs the evaluator instantly. '
+                                  'The 25 seeded companies and 150 reviews are always available.',
+                                  style: VxType.caption(context,
+                                      color: VxTokens.muted(context)),
+                                ),
                               ],
                             ),
                           ),
                         ],
                       ),
+                      const SizedBox(height: VxTokens.spaceMd),
+                      VxPrimaryButton(
+                        label: 'Run demo evaluation',
+                        icon: Icons.play_arrow,
+                        onPressed: () => _runDemo(context),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: VxTokens.spaceMd),
+                VxTonalCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: VxTokens.warning(context).withValues(alpha: 0.14),
+                              borderRadius: VxRadius.smAll,
+                            ),
+                            child: Icon(Icons.edit_note,
+                                color: VxTokens.warning(context), size: 22),
+                          ),
+                          const SizedBox(width: VxTokens.spaceMd),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Explore the sample idea',
+                                    style: VxType.cardTitle(context)),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Open the pre-filled idea in the editor, tweak the inputs, '
+                                  'then evaluate it yourself.',
+                                  style: VxType.caption(context,
+                                      color: VxTokens.muted(context)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: VxTokens.spaceMd),
+                      VxPrimaryButton(
+                        label: 'Open sample idea in form',
+                        icon: Icons.edit_note,
+                        brush: VxColors.brandGradient,
+                        onPressed: () => _openSample(context),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: VxTokens.spaceMd),
+                VxTonalCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('Demo mode', style: VxType.cardTitle(context)),
+                        subtitle: Text(
+                          'Highlight the pre-filled sample idea in the evaluator.',
+                          style: VxType.caption(context,
+                              color: VxTokens.muted(context)),
+                        ),
+                        value: app.demoMode,
+                        onChanged: (value) => app.setDemoMode(value),
+                      ),
+                      const Divider(height: VxTokens.spaceLg),
+                      VxSectionHeader(
+                        title: 'Appearance & privacy',
+                        subtitle: 'Preferences are stored in your workspace',
+                        icon: Icons.tune,
+                      ),
+                      const SizedBox(height: VxTokens.spaceSm),
+                      VxSegmented<VxThemeMode>(
+                        values: VxThemeMode.values,
+                        selected: settings.themeMode.value,
+                        onChanged: settings.setThemeMode,
+                        labelBuilder: (mode) => switch (mode) {
+                          VxThemeMode.system => 'System',
+                          VxThemeMode.light => 'Light',
+                          VxThemeMode.dark => 'Dark',
+                        },
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Material You colors'),
+                        subtitle: const Text('Use the wallpaper palette on Android 12+'),
+                        value: settings.dynamicColor.value,
+                        onChanged: (value) => settings.setDynamicColor(value),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Biometric unlock'),
+                        subtitle: const Text('Optional; the app works without it'),
+                        value: settings.biometrics.value,
+                        onChanged: (value) => _toggleBiometrics(context, value),
+                      ),
+                      if (settings.lastUpdated.value != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: VxTokens.spaceSm),
+                          child: Text(
+                            'Analytics last updated: ${settings.lastUpdated.value}',
+                            style: VxType.caption(context,
+                                color: VxTokens.muted(context)),
+                          ),
+                        ),
+                      const Divider(height: VxTokens.spaceLg),
+                      VxSectionHeader(
+                        title: 'How it works',
+                        subtitle: 'Four steps to an explainable verdict',
+                        icon: Icons.route_outlined,
+                      ),
+                      const SizedBox(height: VxTokens.spaceMd),
+                      ...steps.asMap().entries.map(
+                            (entry) => Padding(
+                              padding: EdgeInsets.only(
+                                  bottom: entry.key == steps.length - 1
+                                      ? 0
+                                      : VxTokens.spaceMd),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  RankBadge(rank: entry.key + 1, color: entry.value.$3),
+                                  const SizedBox(width: VxTokens.spaceMd),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(entry.value.$1,
+                                            style: VxType.cardTitle(context)),
+                                        const SizedBox(height: 3),
+                                        Text(entry.value.$2,
+                                            style: VxType.caption(context,
+                                                color: VxTokens.muted(context))),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      const SizedBox(height: VxTokens.spaceMd),
+                      Text(
+                        VxConfig.isCloudConfigured
+                            ? 'Scoring runs on-device from stored evidence; ideas and reviews sync through Supabase.'
+                            : 'Everything runs on-device: no internet connection or AI service is used.',
+                        style: VxType.caption(context,
+                            color: VxTokens.muted(context)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: VxTokens.spaceLg),
+                SizedBox(
+                  height: VxTokens.hitTarget,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _logout(context),
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Log out'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: VxTokens.primary(context),
+                      side: BorderSide(color: VxTokens.outline(context)),
+                      shape: RoundedRectangleBorder(borderRadius: VxRadius.mdAll),
                     ),
                   ),
-              const SizedBox(height: VxSpacing.md),
-              Text(
-                VxConfig.isCloudConfigured
-                    ? 'Scoring runs on-device from stored evidence; ideas and reviews sync through Supabase.'
-                    : 'Everything runs on-device: no internet connection or AI service is used.',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelSmall
-                    ?.copyWith(color: VxColors.muted),
-              ),
-            ],
+                ),
+                const SizedBox(height: VxTokens.spaceLg),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: VxSpacing.md),
-        OutlinedButton.icon(
-          onPressed: () => _logout(context),
-          icon: const Icon(Icons.logout),
-          label: const Text('Log out'),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            side: const BorderSide(color: VxColors.primary),
-            foregroundColor: VxColors.primary,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          ),
-        ),
-        const SizedBox(height: VxSpacing.lg),
       ],
     );
   }
