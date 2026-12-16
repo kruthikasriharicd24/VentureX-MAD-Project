@@ -6,8 +6,7 @@ import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/logic/types.dart';
-import 'package:venturex/logic/viability.dart';
-import 'package:venturex/logic/viability_v2.dart';
+import 'package:venturex/logic/viability_engine.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/evaluation_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
@@ -135,7 +134,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                   eyebrow: 'TRANSPARENT SCORING',
                   title: 'Evaluate your idea',
                   subtitle:
-                      'A clear score based on your idea details and available community feedback.',
+                      'A clear score based on your idea details and bundled market estimates.',
                   child: Row(
                     children: [
                       Container(
@@ -309,7 +308,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                       ),
                       const SizedBox(height: VxSpacing.sm),
                       Text(
-                        'Scores use the details you enter and available published feedback.',
+                        'Scores use the details you enter and offline market and city estimates.',
                         textAlign: TextAlign.center,
                         style: Theme.of(context)
                             .textTheme
@@ -323,8 +322,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                   const SizedBox(height: VxSpacing.md),
                   _WhatIfPanel(
                     form: form,
-                    companies: app.evaluationCompanies,
-                    reviews: app.evaluationReviews,
+                    reviewEvidence: app.reviewEvidenceFor(form.category),
                   ),
                 ],
                 const SizedBox(height: VxSpacing.lg),
@@ -342,13 +340,11 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
 class _WhatIfPanel extends StatefulWidget {
   const _WhatIfPanel({
     required this.form,
-    required this.companies,
-    required this.reviews,
+    required this.reviewEvidence,
   });
 
   final IdeaFormState form;
-  final List<CompanyEntity> companies;
-  final List<ReviewEntity> reviews;
+  final LocalReviewEvidence reviewEvidence;
 
   @override
   State<_WhatIfPanel> createState() => _WhatIfPanelState();
@@ -386,18 +382,16 @@ class _WhatIfPanelState extends State<_WhatIfPanel> {
         revenueModel: widget.form.revenueModel,
         budget: _budget <= 0 ? 1 : _budget,
         teamSize: _team < 1 ? 1 : _team,
+        selectedCity: widget.form.selectedCity,
         pricePoint: _price,
         segment: _segment == segments.first ? '' : _segment,
       );
 
   @override
   Widget build(BuildContext context) {
-    // Both engines walk 25 companies / 150 reviews. Recompute only when an
-    // actual input changes — not on every ancestor rebuild or keystroke.
+    // Recompute only when an actual input or local evidence value changes.
     final input = _input;
     final key = Object.hash(
-      identityHashCode(widget.companies),
-      identityHashCode(widget.reviews),
       input.ideaName,
       input.category,
       input.problemStatement,
@@ -405,21 +399,32 @@ class _WhatIfPanelState extends State<_WhatIfPanel> {
       input.revenueModel,
       input.budget,
       input.teamSize,
+      input.selectedCity,
       _budget,
       _team,
       _price,
       _segment,
+      widget.reviewEvidence.count,
+      widget.reviewEvidence.averageSentiment,
+      Object.hashAll(widget.reviewEvidence.complaintTexts),
     );
     if (key != _lastProjectionKey ||
         _lastBase == null ||
         _lastProjection == null) {
+      final baselineInput = input.copyWith(
+        pricePoint: 0,
+        segment: '',
+      );
       final base = ViabilityEngine.evaluate(
-        input,
-        widget.companies,
-        widget.reviews,
+        baselineInput,
+        reviewEvidence: widget.reviewEvidence,
       );
       _lastBase = base;
-      _lastProjection = ViabilityV2.project(input, base.breakdown);
+      _lastProjection = ViabilityEngine.project(
+        input,
+        base.breakdown,
+        reviewEvidence: widget.reviewEvidence,
+      );
       _lastProjectionKey = key;
     }
     final projection = _lastProjection!;

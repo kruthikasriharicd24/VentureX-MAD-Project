@@ -59,6 +59,8 @@ class ScoreBreakdown {
   final double competitionSaturation;
   final double opportunity;
   final double feasibility;
+  final double areaFit;
+  final double founderReadiness;
   final double viability;
 
   const ScoreBreakdown({
@@ -68,7 +70,51 @@ class ScoreBreakdown {
     required this.opportunity,
     required this.feasibility,
     required this.viability,
+    this.areaFit = 0,
+    this.founderReadiness = 0,
   });
+}
+
+class EvaluationFactor {
+  const EvaluationFactor({
+    required this.name,
+    required this.score,
+    required this.weight,
+    required this.reason,
+    required this.evidence,
+  });
+
+  final String name;
+  final double score;
+  final double weight;
+  final String reason;
+  final double evidence;
+}
+
+class CityRecommendation {
+  const CityRecommendation({
+    required this.city,
+    required this.state,
+    required this.score,
+    required this.demand,
+    required this.competitorCount,
+    required this.ecosystem,
+    required this.audienceFit,
+    required this.talent,
+    required this.reason,
+  });
+
+  final String city;
+  final String state;
+  final double score;
+  final int demand;
+  final int competitorCount;
+  final int ecosystem;
+  final int audienceFit;
+  final int talent;
+  final String reason;
+
+  String get label => '$city, $state';
 }
 
 class CompetitorMatch {
@@ -78,6 +124,12 @@ class CompetitorMatch {
   final String category;
   final double bm25;
   final List<String> whyTerms;
+  final String description;
+  final String city;
+  final int? foundedYear;
+  final String stage;
+  final int localReviewCount;
+  final double localReviewSentiment;
 
   const CompetitorMatch({
     required this.name,
@@ -86,6 +138,12 @@ class CompetitorMatch {
     required this.category,
     this.bm25 = 0,
     this.whyTerms = const [],
+    this.description = '',
+    this.city = '',
+    this.foundedYear,
+    this.stage = '',
+    this.localReviewCount = 0,
+    this.localReviewSentiment = 0,
   });
 
   String get why => whyTerms.isEmpty
@@ -200,6 +258,9 @@ class EvaluationResult {
   final String stability;
   final List<PainTheme> themes;
   final List<SensitivityFactor> sensitivity;
+  final List<EvaluationFactor> factors;
+  final String confidenceLevel;
+  final List<CityRecommendation> bestFitCities;
 
   const EvaluationResult({
     required this.breakdown,
@@ -216,7 +277,34 @@ class EvaluationResult {
     this.stability = 'Medium',
     this.themes = const [],
     this.sensitivity = const [],
+    this.factors = const [],
+    this.confidenceLevel = 'Low',
+    this.bestFitCities = const [],
   });
+}
+
+class LocalReviewEvidence {
+  const LocalReviewEvidence({
+    this.count = 0,
+    this.averageSentiment = 0,
+    this.complaintTexts = const [],
+    this.competitors = const {},
+  });
+
+  final int count;
+  final double averageSentiment;
+  final List<String> complaintTexts;
+  final Map<String, LocalCompanyFeedback> competitors;
+}
+
+class LocalCompanyFeedback {
+  const LocalCompanyFeedback({
+    required this.reviewCount,
+    required this.averageSentiment,
+  });
+
+  final int reviewCount;
+  final double averageSentiment;
 }
 
 class ParsedCompetitor {
@@ -226,6 +314,12 @@ class ParsedCompetitor {
   final String category;
   final double bm25;
   final String why;
+  final String stage;
+  final String city;
+  final int? foundedYear;
+  final String description;
+  final int localReviewCount;
+  final double localReviewSentiment;
 
   const ParsedCompetitor({
     required this.name,
@@ -234,6 +328,12 @@ class ParsedCompetitor {
     required this.category,
     this.bm25 = 0,
     this.why = '',
+    this.stage = '',
+    this.city = '',
+    this.foundedYear,
+    this.description = '',
+    this.localReviewCount = 0,
+    this.localReviewSentiment = 0,
   });
 }
 

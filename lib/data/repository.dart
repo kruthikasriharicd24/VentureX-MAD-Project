@@ -344,12 +344,14 @@ class AppRepository {
       painPointGap: result.breakdown.painPointGap,
       competitionSaturation: result.breakdown.competitionSaturation,
       feasibility: result.breakdown.feasibility,
+      areaFit: result.breakdown.areaFit,
+      founderReadiness: result.breakdown.founderReadiness,
       viabilityScore: result.breakdown.viability,
       verdict: result.verdict,
       recommendations: result.recommendations.join('\n'),
       competitors: result.competitors
           .map((c) =>
-              '${c.name}|${c.similarity}|${c.rating}|${c.category}|${c.bm25}|${c.whyTerms.join(',')}')
+              '${c.name}|${c.similarity}|${c.rating}|${c.category}|${c.bm25}|${c.whyTerms.join(',')}|${c.stage}|${c.city}|${c.foundedYear ?? ''}|${c.description}|${c.localReviewCount}|${c.localReviewSentiment}')
           .join('\n'),
       painPoints: result.painPoints
           .map((p) => '${p.aspect}|${p.mentions}|${p.share}')
@@ -378,6 +380,29 @@ class AppRepository {
           .toList()),
       categoryReviewCount: result.categoryReviewCount,
       negativeReviewCount: result.negativeReviewCount,
+      factorReasons: jsonEncode(result.factors
+          .map((factor) => {
+                'name': factor.name,
+                'score': factor.score,
+                'weight': factor.weight,
+                'reason': factor.reason,
+                'evidence': factor.evidence,
+              })
+          .toList()),
+      confidenceLevel: result.confidenceLevel,
+      bestFitCities: jsonEncode(result.bestFitCities
+          .map((city) => {
+                'city': city.city,
+                'state': city.state,
+                'score': city.score,
+                'demand': city.demand,
+                'competitor_count': city.competitorCount,
+                'ecosystem': city.ecosystem,
+                'audience_fit': city.audienceFit,
+                'talent': city.talent,
+                'reason': city.reason,
+              })
+          .toList()),
     );
     final id = await _db.transaction((tx) => tx.insert(
           'idea_evaluations',

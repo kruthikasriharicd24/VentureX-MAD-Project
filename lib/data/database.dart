@@ -17,13 +17,14 @@ import 'package:venturex/data/models.dart';
 /// schema, so it could never seed or authenticate correctly.
 /// Schema v4 adds synthetic-data labels; v5 maps local evaluations to cloud IDs;
 /// v6 persists reviewer evidence counts for plain-language score explanations.
-/// v7 stores the optional city selection and dataset version metadata.
+/// v7 stores the optional city selection and dataset version metadata;
+/// v8 persists the five-factor scores, explanations and confidence label.
 class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 7;
-  static const String schemaName = 'venturex_v7.sql';
+  static const int schemaVersion = 8;
+  static const String schemaName = 'venturex_v8.sql';
 
   Database? _db;
   String? _customPath;
@@ -200,6 +201,8 @@ class AppDatabase {
         pain_point_gap REAL,
         competition_saturation REAL,
         feasibility REAL,
+        area_fit REAL NOT NULL DEFAULT 0,
+        founder_readiness REAL NOT NULL DEFAULT 0,
         viability_score REAL,
         verdict TEXT,
         recommendations TEXT,
@@ -214,6 +217,9 @@ class AppDatabase {
         cloud_id TEXT,
         category_review_count INTEGER NOT NULL DEFAULT -1,
         negative_review_count INTEGER NOT NULL DEFAULT -1,
+        factor_reasons TEXT NOT NULL DEFAULT '',
+        confidence_level TEXT NOT NULL DEFAULT 'Low',
+        best_fit_cities TEXT NOT NULL DEFAULT '',
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     ''');
@@ -272,6 +278,18 @@ class AppDatabase {
     if (oldVersion < 7) {
       await db.execute(
           "ALTER TABLE idea_evaluations ADD COLUMN selected_city TEXT NOT NULL DEFAULT ''");
+    }
+    if (oldVersion < 8) {
+      await db.execute(
+          'ALTER TABLE idea_evaluations ADD COLUMN area_fit REAL NOT NULL DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE idea_evaluations ADD COLUMN founder_readiness REAL NOT NULL DEFAULT 0');
+      await db.execute(
+          "ALTER TABLE idea_evaluations ADD COLUMN factor_reasons TEXT NOT NULL DEFAULT ''");
+      await db.execute(
+          "ALTER TABLE idea_evaluations ADD COLUMN confidence_level TEXT NOT NULL DEFAULT 'Low'");
+      await db.execute(
+          "ALTER TABLE idea_evaluations ADD COLUMN best_fit_cities TEXT NOT NULL DEFAULT ''");
     }
     // Older builds could set the schema version before every auxiliary object
     // existed. The repair is idempotent, so it always runs on upgrade.

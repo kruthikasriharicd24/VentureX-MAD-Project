@@ -32,6 +32,43 @@ class VxPdfReport {
     final generated = DateFormat('dd MMM yyyy, HH:mm').format(
       DateTime.fromMillisecondsSinceEpoch(entity.createdAt),
     );
+    final factors = ReportFormatter.factors(entity);
+    final factorWidgets = factors.isEmpty
+        ? [
+            _score(
+              'Market demand',
+              entity.marketDemand,
+              _brand,
+              'Based on the category and city estimates available.',
+            ),
+            _score(
+              'Problem match',
+              entity.painPointGap,
+              _brand,
+              'Based on how your description matches common category needs.',
+            ),
+            _score(
+              'Room to stand out',
+              100 - entity.competitionSaturation,
+              _muted,
+              'A higher score means more room among the recorded competitors.',
+            ),
+            _score(
+              'Founder readiness',
+              entity.feasibility,
+              _brand,
+              'Based on budget, team size, problem detail and revenue plan.',
+            ),
+          ]
+        : factors
+            .map((factor) => _score(
+                  '${factor.name} (${(factor.weight * 100).round()}%)',
+                  factor.score,
+                  _brand,
+                  factor.reason,
+                ))
+            .toList();
+    final bestFitCities = ReportFormatter.bestFitCities(entity);
 
     document.addPage(
       pw.MultiPage(
@@ -79,40 +116,19 @@ class VxPdfReport {
         build: (context) => <pw.Widget>[
           _hero(entity, accent, generated),
           pw.SizedBox(height: 16),
-          _section('Score breakdown', [
-            _score(
-              'Market demand',
-              entity.marketDemand,
-              _brand,
-              entity.categoryReviewCount < 0
-                  ? 'This older report does not include the review count.'
-                  : entity.categoryReviewCount == 0
-                      ? 'There were no published reviews in this category to help judge interest.'
-                      : 'Based on feedback from ${entity.categoryReviewCount} published reviews in this category.',
+          _section('Score breakdown', factorWidgets),
+          if (bestFitCities.isNotEmpty) ...[
+            pw.SizedBox(height: 14),
+            _section(
+              'Best-fit cities',
+              bestFitCities
+                  .map((city) => _field(
+                        '${city.label} · ${city.score.round()}/100',
+                        '${city.reason} Demand ${city.demand}/100; ${city.competitorCount} listed competitors; ecosystem ${city.ecosystem}/100; audience fit ${city.audienceFit}/100.',
+                      ))
+                  .toList(),
             ),
-            _score(
-              'Problem match',
-              entity.painPointGap,
-              _brand,
-              entity.negativeReviewCount < 0
-                  ? 'This older report does not include the review count.'
-                  : entity.negativeReviewCount == 0
-                      ? 'There were no published complaints to compare with the problem you described.'
-                      : 'We compared your problem with feedback from ${entity.negativeReviewCount} published reviews.',
-            ),
-            _score(
-              'Room to stand out',
-              100 - entity.competitionSaturation,
-              _muted,
-              'A higher score means fewer close matches among the published ideas we could compare.',
-            ),
-            _score(
-              'Build readiness',
-              entity.feasibility,
-              _brand,
-              'Based on your budget, team size, intended customers, and plan to earn money.',
-            ),
-          ]),
+          ],
           pw.SizedBox(height: 14),
           _section('Idea inputs', [
             _field('Problem', _t(entity.problemStatement)),
@@ -120,17 +136,27 @@ class VxPdfReport {
             _field('Revenue', _t(entity.revenueModel)),
             _field('Budget / team',
                 _t('${entity.budget.toInt()} / ${entity.teamSize}')),
+            _field(
+              'Selected city',
+              _t(entity.selectedCity.isEmpty
+                  ? 'Not selected; best-fit city used'
+                  : entity.selectedCity),
+            ),
           ]),
           pw.SizedBox(height: 14),
           _section('Recommendations', _bullets(entity.recommendations)),
           pw.SizedBox(height: 14),
-          _section('Similar published startups', _competitors(entity)),
+          _section('Competitors in the bundled dataset', _competitors(entity)),
           pw.SizedBox(height: 14),
-          _section('Common review feedback', _themes(entity)),
-          pw.SizedBox(height: 14),
+          if (ReportFormatter.themes(entity).isNotEmpty) ...[
+            _section('Common review feedback', _themes(entity)),
+            pw.SizedBox(height: 14),
+          ],
           _section('How input changes affect the score', _sensitivity(entity)),
-          pw.SizedBox(height: 14),
-          _section('Common complaints', _painPoints(entity)),
+          if (ReportFormatter.painPoints(entity).isNotEmpty) ...[
+            pw.SizedBox(height: 14),
+            _section('Common complaints', _painPoints(entity)),
+          ],
         ],
       ),
     );
@@ -221,7 +247,8 @@ class VxPdfReport {
           ),
           pw.SizedBox(height: 6),
           pw.Text(
-            _t('Estimated score range: ${entity.confidenceLow.toInt()} - '
+            _t('Confidence: ${entity.confidenceLevel} · estimated score range: '
+                '${entity.confidenceLow.toInt()} - '
                 '${entity.confidenceHigh.toInt()} / 100. This is a guide, '
                 'not a chance of success.'),
             style: pw.TextStyle(fontSize: 9, color: _muted),
@@ -335,7 +362,7 @@ class VxPdfReport {
     final competitors = ReportFormatter.competitors(entity).take(3).toList();
     if (competitors.isEmpty) {
       return [
-        pw.Text(_t('No similar published startup descriptions were available.'),
+        pw.Text(_t('No competitor snapshots are listed in this category.'),
             style: pw.TextStyle(fontSize: 9, color: _muted))
       ];
     }
@@ -345,8 +372,12 @@ class VxPdfReport {
           padding: const pw.EdgeInsets.only(bottom: 5),
           child: pw.Text(
             _t('${i + 1}. ${competitors[i].name} - '
-                '${competitors[i].rating.toInt()} stars, '
-                '${competitors[i].category}'),
+                '${competitors[i].category}'
+                '${competitors[i].city.isEmpty ? '' : ', ${competitors[i].city}'}'
+                '${competitors[i].stage.isEmpty ? '' : ', ${competitors[i].stage}'}'
+                '${competitors[i].foundedYear == null ? '' : ', founded ${competitors[i].foundedYear}'}'
+                '${competitors[i].localReviewCount == 0 ? '' : ', ${competitors[i].localReviewCount} matching local reviews'}'
+                '${competitors[i].description.isEmpty ? '' : '. ${competitors[i].description}'}'),
             style: pw.TextStyle(fontSize: 9, color: _ink),
           ),
         ),

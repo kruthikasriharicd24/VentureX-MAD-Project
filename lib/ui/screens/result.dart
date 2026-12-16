@@ -10,6 +10,7 @@ import 'package:venturex/data/models.dart';
 import 'package:venturex/logic/area_fit.dart';
 import 'package:venturex/logic/aspects.dart';
 import 'package:venturex/logic/report.dart';
+import 'package:venturex/logic/types.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
 
@@ -48,14 +49,38 @@ class _ScoreNarrative {
   static const _market = 'Market demand';
   static const _problem = 'Problem match';
   static const _standOut = 'Room to stand out';
-  static const _readiness = 'Build readiness';
+  static const _areaFit = 'Area fit';
+  static const _readiness = 'Founder readiness';
 
-  static List<(String, double)> scores(EvaluationEntity entity) => [
-        (_market, entity.marketDemand),
-        (_problem, entity.painPointGap),
-        (_standOut, 100 - entity.competitionSaturation),
-        (_readiness, entity.feasibility),
-      ];
+  static List<(String, double)> scores(EvaluationEntity entity) {
+    final factors = ReportFormatter.factors(entity);
+    if (factors.isNotEmpty) {
+      return factors.map((factor) => (factor.name, factor.score)).toList();
+    }
+    return [
+      (_market, entity.marketDemand),
+      (_problem, entity.painPointGap),
+      (_standOut, 100 - entity.competitionSaturation),
+      (_readiness, entity.feasibility),
+    ];
+  }
+
+  static Color colorAt(int index) => [
+        VxColors.primary,
+        VxColors.secondary,
+        VxColors.negativeBright,
+        VxColors.primary,
+        VxColors.tertiary,
+      ][index % 5];
+
+  static String radarLabel(String name) => switch (name) {
+        _market => 'Demand',
+        _problem => 'Problem',
+        _standOut => 'Stand out',
+        _areaFit => 'Area',
+        _readiness => 'Ready',
+        _ => name,
+      };
 
   static String verdict(EvaluationEntity entity) {
     final ordered = scores(entity)..sort((a, b) => a.$2.compareTo(b.$2));
@@ -72,6 +97,9 @@ class _ScoreNarrative {
   }
 
   static String explanation(EvaluationEntity entity, String label) {
+    for (final factor in ReportFormatter.factors(entity)) {
+      if (factor.name == label) return factor.reason;
+    }
     switch (label) {
       case _market:
         return entity.categoryReviewCount < 0
@@ -141,6 +169,7 @@ class ResultScreen extends StatelessWidget {
       );
     }
     final color = VxColors.verdictColor(entity.verdict);
+    final scoreItems = _ScoreNarrative.scores(entity);
 
     return Scaffold(
       appBar: AppBar(
@@ -164,7 +193,8 @@ class ResultScreen extends StatelessWidget {
           VxHero(
             eyebrow: 'VERDICT · ${entity.category.toUpperCase()}',
             title: entity.ideaName,
-            subtitle: 'Your idea, scored from stored evidence.',
+            subtitle:
+                'A local score based on your inputs and bundled market estimates.',
             gradient: VxColors.brandGradient,
             child: Column(
               children: [
@@ -197,45 +227,27 @@ class ResultScreen extends StatelessWidget {
                 const SizedBox(height: VxSpacing.md),
                 Center(
                   child: VxRadarChart(
-                    labels: const [
-                      'Demand',
-                      'Problem',
-                      'Stand out',
-                      'Build',
-                    ],
-                    series: [
-                      [
-                        entity.marketDemand,
-                        entity.painPointGap,
-                        100 - entity.competitionSaturation,
-                        entity.feasibility,
-                      ],
-                    ],
+                    labels: scoreItems
+                        .map((item) => _ScoreNarrative.radarLabel(item.$1))
+                        .toList(),
+                    series: [scoreItems.map((item) => item.$2).toList()],
                     colors: [color],
                     maxValue: 100,
                     size: 220,
                   ),
                 ),
                 const SizedBox(height: VxSpacing.md),
-                _explainedScore(context, entity,
-                    label: 'Market demand',
-                    value: entity.marketDemand,
-                    color: VxColors.primary),
-                const SizedBox(height: VxSpacing.md),
-                _explainedScore(context, entity,
-                    label: 'Problem match',
-                    value: entity.painPointGap,
-                    color: VxColors.secondary),
-                const SizedBox(height: VxSpacing.md),
-                _explainedScore(context, entity,
-                    label: 'Room to stand out',
-                    value: 100 - entity.competitionSaturation,
-                    color: VxColors.negativeBright),
-                const SizedBox(height: VxSpacing.md),
-                _explainedScore(context, entity,
-                    label: 'Build readiness',
-                    value: entity.feasibility,
-                    color: VxColors.tertiary),
+                for (var index = 0; index < scoreItems.length; index++) ...[
+                  _explainedScore(
+                    context,
+                    entity,
+                    label: scoreItems[index].$1,
+                    value: scoreItems[index].$2,
+                    color: _ScoreNarrative.colorAt(index),
+                  ),
+                  if (index < scoreItems.length - 1)
+                    const SizedBox(height: VxSpacing.md),
+                ],
               ],
             ),
           ),
@@ -244,8 +256,10 @@ class ResultScreen extends StatelessWidget {
           const SizedBox(height: VxSpacing.md),
           _ConfidenceCard(entity: entity),
           const SizedBox(height: VxSpacing.md),
-          _ThemeCard(entity: entity),
-          const SizedBox(height: VxSpacing.md),
+          if (ReportFormatter.themes(entity).isNotEmpty) ...[
+            _ThemeCard(entity: entity),
+            const SizedBox(height: VxSpacing.md),
+          ],
           _SensitivityCard(entity: entity),
           const SizedBox(height: VxSpacing.md),
           VxTonalCard(
@@ -288,7 +302,8 @@ class ResultScreen extends StatelessWidget {
           const SizedBox(height: VxSpacing.md),
           _CompetitorCard(entity: entity),
           const SizedBox(height: VxSpacing.md),
-          _PainPointCard(entity: entity),
+          if (ReportFormatter.painPoints(entity).isNotEmpty)
+            _PainPointCard(entity: entity),
           const SizedBox(height: VxSpacing.md),
           const SizedBox(height: VxSpacing.lg),
           Row(
@@ -345,11 +360,27 @@ class _IdeaRegionRecommendation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final regions = AreaFitEngine.rankCities(
-      category: evaluation.category,
-      targetAudience: evaluation.targetAudience,
-      selectedCity: evaluation.selectedCity,
-    ).take(3).toList();
+    final storedRegions = ReportFormatter.bestFitCities(evaluation);
+    final regions = storedRegions.isNotEmpty
+        ? storedRegions
+        : AreaFitEngine.rankCities(
+            category: evaluation.category,
+            targetAudience: evaluation.targetAudience,
+            selectedCity: evaluation.selectedCity,
+          )
+            .take(3)
+            .map((city) => CityRecommendation(
+                  city: city.city,
+                  state: city.state,
+                  score: city.score,
+                  demand: city.demand,
+                  competitorCount: city.competitorCount,
+                  ecosystem: city.ecosystem,
+                  audienceFit: city.audienceFit,
+                  talent: city.talent,
+                  reason: city.reason,
+                ))
+            .toList();
     final selectedCity = AreaFitEngine.scoreCity(
       city: evaluation.selectedCity,
       category: evaluation.category,
@@ -438,7 +469,7 @@ class _CompetitorCard extends StatelessWidget {
         children: [
           VxSectionHeader(
               title: 'Closest competitors',
-              subtitle: 'Published startups with similar idea descriptions'),
+              subtitle: 'Indian companies in the bundled category snapshot'),
           const SizedBox(height: VxSpacing.sm),
           if (competitors.isEmpty) const Text('No comparable companies found.'),
           ...competitors.asMap().entries.map(
@@ -455,12 +486,27 @@ class _CompetitorCard extends StatelessWidget {
                             Text(entry.value.name,
                                 style: Theme.of(context).textTheme.titleSmall),
                             Text(
-                              entry.value.category,
+                              [
+                                entry.value.category,
+                                if (entry.value.city.isNotEmpty)
+                                  entry.value.city,
+                                if (entry.value.stage.isNotEmpty)
+                                  entry.value.stage,
+                                if (entry.value.foundedYear != null)
+                                  'Founded ${entry.value.foundedYear}',
+                                if (entry.value.localReviewCount > 0)
+                                  '${entry.value.localReviewCount} local reviews',
+                              ].join(' · '),
                               style: Theme.of(context)
                                   .textTheme
                                   .labelSmall
                                   ?.copyWith(color: VxColors.muted),
                             ),
+                            if (entry.value.description.isNotEmpty)
+                              Text(
+                                entry.value.description,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
                           ],
                         ),
                       ),
@@ -543,13 +589,13 @@ class _ConfidenceCard extends StatelessWidget {
             children: [
               const Icon(Icons.gps_fixed, size: 18, color: VxColors.primary),
               const SizedBox(width: VxSpacing.sm),
-              Text('Score range',
+              Text('Confidence: ${entity.confidenceLevel}',
                   style: Theme.of(context).textTheme.titleSmall),
             ],
           ),
           const SizedBox(height: VxSpacing.sm),
           Text(
-            'The estimate is ${entity.confidenceLow.round()}–${entity.confidenceHigh.round()} / 100 based on the information available. It is a guide, not a chance of success.',
+            'Estimated score range: ${entity.confidenceLow.round()}–${entity.confidenceHigh.round()} / 100. Confidence reflects the amount of bundled market, city and idea-detail evidence; this is a guide, not a chance of success.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
@@ -697,6 +743,7 @@ class IdeaDetailScreen extends StatelessWidget {
             message: 'This evaluation is no longer available.'),
       );
     }
+    final scoreItems = _ScoreNarrative.scores(entity);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -745,6 +792,12 @@ class IdeaDetailScreen extends StatelessWidget {
                 _DetailRow(label: 'Revenue', value: entity.revenueModel),
                 _DetailRow(label: 'Budget', value: '₹${entity.budget.toInt()}'),
                 _DetailRow(label: 'Team', value: '${entity.teamSize} people'),
+                _DetailRow(
+                  label: 'City',
+                  value: entity.selectedCity.isEmpty
+                      ? 'Not selected'
+                      : entity.selectedCity,
+                ),
               ],
             ),
           ),
@@ -757,28 +810,22 @@ class IdeaDetailScreen extends StatelessWidget {
               children: [
                 VxSectionHeader(title: 'Score breakdown'),
                 const SizedBox(height: VxSpacing.sm),
-                _explainedScore(context, entity,
-                    label: 'Market demand',
-                    value: entity.marketDemand,
-                    color: VxColors.primary),
-                const SizedBox(height: VxSpacing.md),
-                _explainedScore(context, entity,
-                    label: 'Problem match',
-                    value: entity.painPointGap,
-                    color: VxColors.secondary),
-                const SizedBox(height: VxSpacing.md),
-                _explainedScore(context, entity,
-                    label: 'Room to stand out',
-                    value: 100 - entity.competitionSaturation,
-                    color: VxColors.negativeBright),
-                const SizedBox(height: VxSpacing.md),
-                _explainedScore(context, entity,
-                    label: 'Build readiness',
-                    value: entity.feasibility,
-                    color: VxColors.tertiary),
+                for (var index = 0; index < scoreItems.length; index++) ...[
+                  _explainedScore(
+                    context,
+                    entity,
+                    label: scoreItems[index].$1,
+                    value: scoreItems[index].$2,
+                    color: _ScoreNarrative.colorAt(index),
+                  ),
+                  if (index < scoreItems.length - 1)
+                    const SizedBox(height: VxSpacing.md),
+                ],
               ],
             ),
           ),
+          const SizedBox(height: VxSpacing.md),
+          _ConfidenceCard(entity: entity),
           const SizedBox(height: VxSpacing.md),
           VxTonalCard(
             child: Column(

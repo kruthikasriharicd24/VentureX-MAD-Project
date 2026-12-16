@@ -82,16 +82,6 @@ class StartupIdea {
       );
 }
 
-class EvaluationEvidence {
-  const EvaluationEvidence({
-    required this.ideas,
-    required this.reviews,
-  });
-
-  final List<StartupIdea> ideas;
-  final List<StartupReview> reviews;
-}
-
 class StartupReview {
   final String id;
   final String ideaId;

@@ -7,6 +7,7 @@ import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/core/supabase_service.dart';
 import 'package:venturex/core/validator.dart';
 import 'package:venturex/data/cloud_models.dart';
+import 'package:venturex/data/market_data.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/data/repository.dart';
 import 'package:venturex/data/backend.dart';
@@ -15,8 +16,7 @@ import 'package:venturex/logic/aspects.dart';
 import 'package:venturex/logic/sentiment.dart';
 import 'package:venturex/logic/trends.dart';
 import 'package:venturex/logic/types.dart';
-import 'package:venturex/logic/viability.dart';
-import 'package:venturex/logic/viability_v2.dart';
+import 'package:venturex/logic/viability_engine.dart';
 
 /// Result of a sign-in, registration or recovery action.
 ///
@@ -72,8 +72,6 @@ class AppState extends ChangeNotifier {
   List<ReviewEntity>? _cachedReviews;
   List<EvaluationEntity>? _cachedEvaluations;
   List<EvaluationEntity> _cloudEvaluations = const [];
-  List<CompanyEntity> _evaluationCompanies = const [];
-  List<ReviewEntity> _evaluationReviews = const [];
 
   Future<void>? _initializing;
 
@@ -274,9 +272,62 @@ class AppState extends ChangeNotifier {
 
   List<ReviewEntity> get reviews => repository.reviews.value;
 
-  List<CompanyEntity> get evaluationCompanies => _evaluationCompanies;
-
-  List<ReviewEntity> get evaluationReviews => _evaluationReviews;
+  LocalReviewEvidence reviewEvidenceFor(String category) {
+    final companyIds = {
+      for (final company in companies)
+        if (MarketData.canonicalCategory(company.category) ==
+            MarketData.canonicalCategory(category))
+          company.id,
+    };
+    final categoryReviews = reviews
+        .where((review) =>
+            !review.isSynthetic && companyIds.contains(review.companyId))
+        .toList();
+    final sentiment = categoryReviews.isEmpty
+        ? 0.0
+        : categoryReviews
+                .map((review) => review.sentimentScore)
+                .reduce((first, second) => first + second) /
+            categoryReviews.length;
+    final companiesById = {
+      for (final company in companies) company.id: company,
+    };
+    final competitorReviews = <String, List<ReviewEntity>>{};
+    for (final review in categoryReviews) {
+      final companyName = companiesById[review.companyId]?.name;
+      if (companyName == null) continue;
+      final normalized =
+          companyName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+      for (final competitor in MarketData.competitors) {
+        if (competitor.name
+                .toLowerCase()
+                .replaceAll(RegExp(r'[^a-z0-9]'), '') ==
+            normalized) {
+          competitorReviews
+              .putIfAbsent(competitor.name.toLowerCase(), () => [])
+              .add(review);
+        }
+      }
+    }
+    return LocalReviewEvidence(
+      count: categoryReviews.length,
+      averageSentiment: sentiment,
+      complaintTexts: [
+        for (final review in categoryReviews)
+          if (review.rating <= 2 || review.sentimentScore < -0.15) review.text,
+      ],
+      competitors: {
+        for (final entry in competitorReviews.entries)
+          entry.key: LocalCompanyFeedback(
+            reviewCount: entry.value.length,
+            averageSentiment: entry.value
+                    .map((review) => review.sentimentScore)
+                    .reduce((first, second) => first + second) /
+                entry.value.length,
+          ),
+      },
+    );
+  }
 
   List<EvaluationEntity> get evaluations => isCloudSignedIn
       ? _cloudEvaluations
@@ -752,63 +803,11 @@ class AppState extends ChangeNotifier {
       teamSize: teamSize,
       selectedCity: selectedCity,
     );
+    final reviewEvidence = reviewEvidenceFor(input.category);
     final backend = _backend;
-    var scoringCompanies = const <CompanyEntity>[];
-    var scoringReviews = const <ReviewEntity>[];
-    if (backend != null && backend.isCloud && isCloudSignedIn) {
-      final evidence = await backend.evaluationEvidence();
-      final publishedIdeas =
-          evidence.ideas.where((idea) => !idea.isSynthetic).toList();
-      scoringCompanies = [
-        for (var index = 0; index < publishedIdeas.length; index++)
-          CompanyEntity(
-            id: index + 1,
-            name: publishedIdeas[index].title,
-            normalizedName: publishedIdeas[index].title.trim().toLowerCase(),
-            category: ViabilityEngine.normalizeCategory(
-              publishedIdeas[index].category,
-            ),
-            description: [
-              publishedIdeas[index].tagline,
-              publishedIdeas[index].description,
-              publishedIdeas[index].problem,
-              publishedIdeas[index].solution,
-              publishedIdeas[index].targetAudience,
-            ].where((part) => part.trim().isNotEmpty).join(' '),
-            website: '',
-            createdAt: publishedIdeas[index].publishedAt.millisecondsSinceEpoch,
-          ),
-      ];
-      final companyIds = {
-        for (var index = 0; index < publishedIdeas.length; index++)
-          publishedIdeas[index].id: index + 1,
-      };
-      scoringReviews = [
-        for (var index = 0; index < evidence.reviews.length; index++)
-          if (!evidence.reviews[index].isSynthetic &&
-              companyIds.containsKey(evidence.reviews[index].ideaId))
-            ReviewEntity(
-              id: index + 1,
-              companyId: companyIds[evidence.reviews[index].ideaId]!,
-              userId: 0,
-              rating: evidence.reviews[index].rating,
-              title: evidence.reviews[index].title,
-              text: evidence.reviews[index].body,
-              aspects: '',
-              sentimentScore: evidence.reviews[index].sentiment,
-              createdAt:
-                  evidence.reviews[index].createdAt.millisecondsSinceEpoch,
-              updatedAt:
-                  evidence.reviews[index].createdAt.millisecondsSinceEpoch,
-            ),
-      ];
-    }
-    _evaluationCompanies = scoringCompanies;
-    _evaluationReviews = scoringReviews;
-    final result = ViabilityV2.evaluate(
+    final result = ViabilityEngine.evaluate(
       input,
-      scoringCompanies,
-      scoringReviews,
+      reviewEvidence: reviewEvidence,
     );
     final id = await repository.saveEvaluation(current, input, result);
     if (backend != null && backend.isCloud && isCloudSignedIn) {

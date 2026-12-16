@@ -115,44 +115,6 @@ class Backend {
     }
   }
 
-  Future<EvaluationEvidence> evaluationEvidence() async {
-    try {
-      final publishedIdeas = await ideas();
-      final rows = await _reviewRows();
-      final names = await _profileNames();
-      final reviews = rows
-          .map((row) {
-            final reviewerId = str(row['reviewer_id']);
-            return StartupReview(
-              id: str(row['id']),
-              ideaId: str(row['idea_id']),
-              authorId: reviewerId,
-              authorName: names[reviewerId] ?? 'Reviewer',
-              rating: intOf(row['rating']),
-              title: str(row['title']),
-              body: str(row['body']),
-              strengths: listOf(row['strengths']),
-              weaknesses: listOf(row['weaknesses']),
-              suggestion: str(row['suggestion']),
-              sentiment: dbl(row['sentiment_score']),
-              createdAt: dateOf(row['created_at']),
-              isSynthetic: row['is_synthetic'] == true,
-            );
-          })
-          .where((review) => !review.isSynthetic)
-          .toList();
-      return EvaluationEvidence(
-        ideas: publishedIdeas.where((idea) => !idea.isSynthetic).toList(),
-        reviews: reviews,
-      );
-    } catch (e) {
-      if (e is BackendException) rethrow;
-      throw BackendException(
-        _cloudError(e, 'Could not load published evaluation evidence.'),
-      );
-    }
-  }
-
   Future<StartupIdea?> idea(String id) async {
     final all = await ideas();
     for (final item in all) {
@@ -593,9 +555,34 @@ class Backend {
           'pain_point_gap': result.breakdown.painPointGap,
           'competition_saturation': result.breakdown.competitionSaturation,
           'feasibility': result.breakdown.feasibility,
+          'area_fit': result.breakdown.areaFit,
+          'founder_readiness': result.breakdown.founderReadiness,
           'viability': result.breakdown.viability,
           'category_review_count': result.categoryReviewCount,
           'negative_review_count': result.negativeReviewCount,
+          'factor_reasons': result.factors
+              .map((factor) => {
+                    'name': factor.name,
+                    'score': factor.score,
+                    'weight': factor.weight,
+                    'reason': factor.reason,
+                    'evidence': factor.evidence,
+                  })
+              .toList(),
+          'confidence_level': result.confidenceLevel,
+          'best_fit_cities': result.bestFitCities
+              .map((city) => {
+                    'city': city.city,
+                    'state': city.state,
+                    'score': city.score,
+                    'demand': city.demand,
+                    'competitor_count': city.competitorCount,
+                    'ecosystem': city.ecosystem,
+                    'audience_fit': city.audienceFit,
+                    'talent': city.talent,
+                    'reason': city.reason,
+                  })
+              .toList(),
         },
         'verdict': result.verdict,
         'viability_score': result.breakdown.viability.round(),
@@ -629,6 +616,12 @@ class Backend {
                   'category': item.category,
                   'bm25': item.bm25,
                   'why_terms': item.whyTerms,
+                  'description': item.description,
+                  'city': item.city,
+                  'founded_year': item.foundedYear,
+                  'stage': item.stage,
+                  'local_review_count': item.localReviewCount,
+                  'local_review_sentiment': item.localReviewSentiment,
                 })
             .toList(),
         'pain_points': result.painPoints
@@ -712,9 +705,14 @@ class Backend {
           'pain_point_gap': item.painPointGap,
           'competition_saturation': item.competitionSaturation,
           'feasibility': item.feasibility,
+          'area_fit': item.areaFit,
+          'founder_readiness': item.founderReadiness,
           'viability': item.viabilityScore,
           'category_review_count': item.categoryReviewCount,
           'negative_review_count': item.negativeReviewCount,
+          'factor_reasons': _decodeList(item.factorReasons),
+          'confidence_level': item.confidenceLevel,
+          'best_fit_cities': _decodeList(item.bestFitCities),
         },
         'verdict': item.verdict,
         'viability_score': item.viabilityScore.round(),
@@ -761,6 +759,14 @@ class Backend {
           'why_terms': parts.length > 5 && parts[5].isNotEmpty
               ? parts[5].split(',')
               : <String>[],
+          'stage': parts.length > 6 ? parts[6] : '',
+          'city': parts.length > 7 ? parts[7] : '',
+          'founded_year': parts.length > 8 ? int.tryParse(parts[8]) : null,
+          'description': parts.length > 9 ? parts[9] : '',
+          'local_review_count':
+              parts.length > 10 ? int.tryParse(parts[10]) ?? 0 : 0,
+          'local_review_sentiment':
+              parts.length > 11 ? double.tryParse(parts[11]) ?? 0 : 0,
         };
       }).toList();
 
@@ -805,6 +811,8 @@ class Backend {
       painPointGap: dbl(scores['pain_point_gap']),
       competitionSaturation: dbl(scores['competition_saturation']),
       feasibility: dbl(scores['feasibility']),
+      areaFit: dbl(scores['area_fit']),
+      founderReadiness: dbl(scores['founder_readiness']),
       viabilityScore: dbl(row['viability_score']),
       verdict: str(row['verdict']),
       recommendations: listOf(row['recommendations']).join('\n'),
@@ -821,6 +829,14 @@ class Backend {
                             .join(',')
                         : str(item['why']))
                     .toString(),
+                str(item['stage']),
+                str(item['city']),
+                item['founded_year'] == null
+                    ? ''
+                    : intOf(item['founded_year']).toString(),
+                str(item['description']),
+                intOf(item['local_review_count']).toString(),
+                dbl(item['local_review_sentiment']).toString(),
               ].join('|'))
           .join('\n'),
       painPoints: painRows
@@ -840,6 +856,13 @@ class Backend {
       negativeReviewCount: scores['negative_review_count'] == null
           ? -1
           : intOf(scores['negative_review_count']),
+      factorReasons: jsonEncode(scores['factor_reasons'] is List
+          ? scores['factor_reasons']
+          : const []),
+      confidenceLevel: str(scores['confidence_level'], fallback: 'Low'),
+      bestFitCities: jsonEncode(scores['best_fit_cities'] is List
+          ? scores['best_fit_cities']
+          : const []),
     );
   }
 

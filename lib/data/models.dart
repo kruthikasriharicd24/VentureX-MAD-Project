@@ -197,6 +197,8 @@ class EvaluationEntity {
   final double painPointGap;
   final double competitionSaturation;
   final double feasibility;
+  final double areaFit;
+  final double founderReadiness;
   final double viabilityScore;
   final String verdict;
   final String recommendations;
@@ -211,6 +213,9 @@ class EvaluationEntity {
   final String? cloudId;
   final int categoryReviewCount;
   final int negativeReviewCount;
+  final String factorReasons;
+  final String confidenceLevel;
+  final String bestFitCities;
 
   const EvaluationEntity({
     this.id = 0,
@@ -227,6 +232,8 @@ class EvaluationEntity {
     required this.painPointGap,
     required this.competitionSaturation,
     required this.feasibility,
+    this.areaFit = 0,
+    this.founderReadiness = 0,
     required this.viabilityScore,
     required this.verdict,
     required this.recommendations,
@@ -241,6 +248,9 @@ class EvaluationEntity {
     this.cloudId,
     this.categoryReviewCount = 0,
     this.negativeReviewCount = 0,
+    this.factorReasons = '',
+    this.confidenceLevel = 'Low',
+    this.bestFitCities = '',
   });
 
   EvaluationEntity copyWith({
@@ -265,6 +275,8 @@ class EvaluationEntity {
         painPointGap: painPointGap,
         competitionSaturation: competitionSaturation,
         feasibility: feasibility,
+        areaFit: areaFit,
+        founderReadiness: founderReadiness,
         viabilityScore: viabilityScore,
         verdict: verdict,
         recommendations: recommendations,
@@ -279,6 +291,9 @@ class EvaluationEntity {
         cloudId: cloudId ?? this.cloudId,
         categoryReviewCount: categoryReviewCount ?? this.categoryReviewCount,
         negativeReviewCount: negativeReviewCount ?? this.negativeReviewCount,
+        factorReasons: factorReasons,
+        confidenceLevel: confidenceLevel,
+        bestFitCities: bestFitCities,
       );
 
   factory EvaluationEntity.fromMap(Map<String, Object?> map) =>
@@ -298,6 +313,8 @@ class EvaluationEntity {
         competitionSaturation:
             (map['competition_saturation'] as num?)?.toDouble() ?? 0.0,
         feasibility: (map['feasibility'] as num?)?.toDouble() ?? 0.0,
+        areaFit: (map['area_fit'] as num?)?.toDouble() ?? 0.0,
+        founderReadiness: (map['founder_readiness'] as num?)?.toDouble() ?? 0.0,
         viabilityScore: (map['viability_score'] as num?)?.toDouble() ?? 0.0,
         verdict: map['verdict'] as String? ?? '',
         recommendations: map['recommendations'] as String? ?? '',
@@ -314,6 +331,9 @@ class EvaluationEntity {
             (map['category_review_count'] as num?)?.toInt() ?? -1,
         negativeReviewCount:
             (map['negative_review_count'] as num?)?.toInt() ?? -1,
+        factorReasons: map['factor_reasons'] as String? ?? '',
+        confidenceLevel: map['confidence_level'] as String? ?? 'Low',
+        bestFitCities: map['best_fit_cities'] as String? ?? '',
       );
 
   Map<String, Object?> toMap() => {
@@ -331,6 +351,8 @@ class EvaluationEntity {
         'pain_point_gap': painPointGap,
         'competition_saturation': competitionSaturation,
         'feasibility': feasibility,
+        'area_fit': areaFit,
+        'founder_readiness': founderReadiness,
         'viability_score': viabilityScore,
         'verdict': verdict,
         'recommendations': recommendations,
@@ -345,6 +367,9 @@ class EvaluationEntity {
         'cloud_id': cloudId,
         'category_review_count': categoryReviewCount,
         'negative_review_count': negativeReviewCount,
+        'factor_reasons': factorReasons,
+        'confidence_level': confidenceLevel,
+        'best_fit_cities': bestFitCities,
       };
 }
 
