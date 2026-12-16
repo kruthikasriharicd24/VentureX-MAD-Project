@@ -17,8 +17,8 @@ class CompanyDetailScreen extends StatelessWidget {
 
   final int companyId;
 
-  String _date(int millis) =>
-      DateFormat('dd MMM yyyy').format(DateTime.fromMillisecondsSinceEpoch(millis));
+  String _date(int millis) => DateFormat('dd MMM yyyy')
+      .format(DateTime.fromMillisecondsSinceEpoch(millis));
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +35,8 @@ class CompanyDetailScreen extends StatelessWidget {
 
     final company = summary.company;
     final reviews = app.reviewsFor(companyId);
-    final myReview = reviews
-        .where((review) => review.userId == app.user?.id)
-        .toList();
+    final myReview =
+        reviews.where((review) => review.userId == app.user?.id).toList();
 
     return Scaffold(
       body: VxRefreshable(
@@ -68,8 +67,8 @@ class CompanyDetailScreen extends StatelessWidget {
               flexibleSpace: FlexibleSpaceBar(
                 collapseMode: CollapseMode.pin,
                 background: Container(
-                  decoration: const BoxDecoration(
-                      gradient: VxColors.brandGradient),
+                  decoration:
+                      const BoxDecoration(gradient: VxColors.brandGradient),
                   padding: const EdgeInsets.fromLTRB(
                       VxTokens.spaceMd, 64, VxTokens.spaceMd, VxTokens.spaceMd),
                   child: VxHero(
@@ -99,13 +98,14 @@ class CompanyDetailScreen extends StatelessWidget {
             SliverToBoxAdapter(
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                      maxWidth: VxTokens.maxContentWidth),
+                  constraints:
+                      const BoxConstraints(maxWidth: VxTokens.maxContentWidth),
                   child: Padding(
                     padding: const EdgeInsets.all(VxTokens.spaceMd),
                     child: VxStagger(
                       children: [
-                        _aboutCard(context, company.description, company.website),
+                        _aboutCard(
+                            context, company.description, company.website),
                         const SizedBox(height: VxTokens.spaceMd),
                         _metrics(context, summary),
                         const SizedBox(height: VxTokens.spaceMd),
@@ -224,8 +224,7 @@ class CompanyDetailScreen extends StatelessWidget {
           const SizedBox(height: VxTokens.spaceMd),
           if (summary.positiveAspects.isEmpty &&
               summary.negativeAspects.isEmpty)
-            Text('No aspects detected yet.',
-                style: VxType.caption(context))
+            Text('No aspects detected yet.', style: VxType.caption(context))
           else ...[
             _AspectRow(
               title: 'Praised',
@@ -266,7 +265,8 @@ class CompanyDetailScreen extends StatelessWidget {
           VxTonalCard(
             child: VxEmptyState(
               title: 'Be the first to review this company.',
-              message: 'Your review helps other founders evaluate this company.',
+              message:
+                  'Your review helps other founders evaluate this company.',
               icon: Icons.rate_review,
             ),
           )
@@ -284,6 +284,11 @@ class CompanyDetailScreen extends StatelessWidget {
                           child: Text(review.title,
                               style: VxType.cardTitle(context)),
                         ),
+                        if (review.isSynthetic)
+                          VxSentimentPill(
+                            label: 'Synthetic',
+                            icon: Icons.science_outlined,
+                          ),
                         if (review.userId == app.user?.id)
                           PopupMenuButton<String>(
                             onSelected: (value) async {
@@ -299,15 +304,15 @@ class CompanyDetailScreen extends StatelessWidget {
                                             'This cannot be undone.'),
                                         actions: [
                                           TextButton(
-                                            onPressed: () => Navigator.of(
-                                                    dialogContext)
-                                                .pop(false),
+                                            onPressed: () =>
+                                                Navigator.of(dialogContext)
+                                                    .pop(false),
                                             child: const Text('Cancel'),
                                           ),
                                           TextButton(
-                                            onPressed: () => Navigator.of(
-                                                    dialogContext)
-                                                .pop(true),
+                                            onPressed: () =>
+                                                Navigator.of(dialogContext)
+                                                    .pop(true),
                                             child: const Text('Delete'),
                                           ),
                                         ],
@@ -320,8 +325,7 @@ class CompanyDetailScreen extends StatelessWidget {
                               }
                             },
                             itemBuilder: (context) => const [
-                              PopupMenuItem(
-                                  value: 'edit', child: Text('Edit')),
+                              PopupMenuItem(value: 'edit', child: Text('Edit')),
                               PopupMenuItem(
                                   value: 'delete', child: Text('Delete')),
                             ],
@@ -334,8 +338,7 @@ class CompanyDetailScreen extends StatelessWidget {
                       runSpacing: VxTokens.spaceXs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        VxRatingBar(
-                            rating: review.rating.toDouble(), size: 13),
+                        VxRatingBar(rating: review.rating.toDouble(), size: 13),
                         VxSentimentPill(
                           label: SentimentScorer.label(review.sentimentScore),
                           score: review.sentimentScore,
@@ -373,7 +376,8 @@ class _AspectRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (aspects.isEmpty) return const SizedBox();
-    final color = value >= 0 ? VxTokens.positive(context) : VxTokens.negative(context);
+    final color =
+        value >= 0 ? VxTokens.positive(context) : VxTokens.negative(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -394,8 +398,7 @@ class _AspectRow extends StatelessWidget {
         const SizedBox(height: VxTokens.spaceXs),
         VxAspectHeatmap(
           values: {
-            for (final aspect in aspects)
-              AspectExtractor.label(aspect): value,
+            for (final aspect in aspects) AspectExtractor.label(aspect): value,
           },
         ),
       ],

@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:venturex/core/config.dart';
 import 'package:venturex/data/backend.dart';
 import 'package:venturex/data/cloud_models.dart';
 
 /// Provider-owned state for the online discovery, review and creator flows.
-/// All reads/writes go through [Backend], which is cloud-backed when configured
-/// and explicitly labelled as a local demo workspace otherwise.
+/// All reads/writes go through [Backend]. Supabase is authoritative: a missing
+/// connection is shown as an actionable error instead of simulated success.
 class DiscoveryState extends ChangeNotifier {
   DiscoveryState(this._backend) {
     _subscribeRealtime();
@@ -22,6 +23,7 @@ class DiscoveryState extends ChangeNotifier {
   List<StartupReview> reviews = const [];
   List<AppNotification> notifications = const [];
   CreatorAnalytics analytics = const CreatorAnalytics();
+  List<StartupReview> myReviews = const [];
 
   bool loading = false;
   bool busy = false;
@@ -31,9 +33,10 @@ class DiscoveryState extends ChangeNotifier {
   String sort = 'recent';
   String? openIdeaId;
 
-  BackendMode get mode => _backend.mode;
   bool get isCloud => _backend.isCloud;
   String get workspaceLabel => _backend.label;
+
+  bool get isConfigured => VxConfig.isCloudConfigured;
 
   List<StartupIdea> get featured => [
         ...ideas.where((idea) => idea.averageRating >= 4),
@@ -64,9 +67,17 @@ class DiscoveryState extends ChangeNotifier {
   Future<void> load() async {
     loading = true;
     error = null;
+    ideas = const [];
     notifyListeners();
+    if (!isCloud) {
+      error = VxConfig.configErrorMessage;
+      loading = false;
+      notifyListeners();
+      return;
+    }
     try {
-      ideas = await _backend.ideas(query: query, category: category, sort: sort);
+      ideas =
+          await _backend.ideas(query: query, category: category, sort: sort);
     } catch (e) {
       error = e.toString();
       ideas = const [];
@@ -94,8 +105,15 @@ class DiscoveryState extends ChangeNotifier {
   Future<void> open(String id) async {
     openIdeaId = id;
     error = null;
+    reviews = const [];
     loading = true;
     notifyListeners();
+    if (!isCloud) {
+      error = VxConfig.configErrorMessage;
+      loading = false;
+      notifyListeners();
+      return;
+    }
     try {
       final idea = await _backend.idea(id);
       reviews = idea == null ? const [] : await _backend.reviewsFor(id);
@@ -134,6 +152,9 @@ class DiscoveryState extends ChangeNotifier {
     String targetAudience = '',
     List<String> features = const [],
     String? imageUrl,
+    String country = '',
+    String stateRegion = '',
+    String city = '',
   }) async {
     busy = true;
     error = null;
@@ -149,6 +170,9 @@ class DiscoveryState extends ChangeNotifier {
         targetAudience: targetAudience,
         features: features,
         imageUrl: imageUrl,
+        country: country,
+        stateRegion: stateRegion,
+        city: city,
       );
       await load();
       openIdeaId = created.id;
@@ -202,7 +226,10 @@ class DiscoveryState extends ChangeNotifier {
     notifyListeners();
     try {
       await _backend.deleteIdea(id);
-      ideas = [for (final idea in ideas) if (idea.id != id) idea];
+      ideas = [
+        for (final idea in ideas)
+          if (idea.id != id) idea
+      ];
       return true;
     } catch (e) {
       error = e.toString();
@@ -238,6 +265,23 @@ class DiscoveryState extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       error = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadMyReviews() async {
+    if (!isCloud) {
+      error = VxConfig.configErrorMessage;
+      myReviews = const [];
+      notifyListeners();
+      return;
+    }
+    try {
+      myReviews = await _backend.myReviews();
+      notifyListeners();
+    } catch (e) {
+      error = e.toString();
+      myReviews = const [];
       notifyListeners();
     }
   }

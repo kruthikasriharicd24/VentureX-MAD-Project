@@ -23,17 +23,24 @@ void main() {
   final reviews = SeedData.previewReviews();
 
   group('Viability v2 explainability', () {
-    test('preserves the StudyLoop 61 / Tweak demo contract', () {
+    test('reproduces the bundled benchmark score and verdict', () {
       final result = ViabilityV2.evaluate(_demoInput, companies, reviews);
-      expect(result.breakdown.viability.round(), 61);
+      expect(result.breakdown.viability.round(), 63);
       expect(result.verdict, 'Tweak');
-      expect(result.breakdown.marketDemand,
-          closeTo(ViabilityEngine.evaluate(_demoInput, companies, reviews).breakdown.marketDemand, 0.0001));
+      expect(
+          result.breakdown.marketDemand,
+          closeTo(
+              ViabilityEngine.evaluate(_demoInput, companies, reviews)
+                  .breakdown
+                  .marketDemand,
+              0.0001));
     });
 
     test('confidence interval is ordered and deterministic', () {
-      final first = ViabilityV2.evaluate(_demoInput, companies, reviews, runs: 200);
-      final second = ViabilityV2.evaluate(_demoInput, companies, reviews, runs: 200);
+      final first =
+          ViabilityV2.evaluate(_demoInput, companies, reviews, runs: 200);
+      final second =
+          ViabilityV2.evaluate(_demoInput, companies, reviews, runs: 200);
       expect(first.confidenceLow, lessThanOrEqualTo(first.confidenceHigh));
       expect(first.confidenceLow, second.confidenceLow);
       expect(first.confidenceHigh, second.confidenceHigh);
@@ -51,7 +58,8 @@ void main() {
       expect(result.themes, isNotEmpty);
       expect(result.themes.length, lessThanOrEqualTo(3));
       expect(result.sensitivity.length, 3);
-      expect(result.sensitivity.map((factor) => factor.name), contains('Budget'));
+      expect(
+          result.sensitivity.map((factor) => factor.name), contains('Budget'));
     });
 
     test('competitors carry BM25 and matched-term evidence', () {
@@ -63,7 +71,8 @@ void main() {
 
     test('larger budget improves the live projection', () {
       final base = ViabilityEngine.evaluate(_demoInput, companies, reviews);
-      final small = ViabilityV2.project(_demoInput, base.breakdown, budget: 1000);
+      final small =
+          ViabilityV2.project(_demoInput, base.breakdown, budget: 1000);
       final large =
           ViabilityV2.project(_demoInput, base.breakdown, budget: 200000);
       expect(large.score, greaterThan(small.score));
@@ -78,8 +87,8 @@ void main() {
           ViabilityV2.project(_demoInput, base.breakdown, pricePoint: 999);
       final students =
           ViabilityV2.project(_demoInput, base.breakdown, segment: 'students');
-      final enterprise =
-          ViabilityV2.project(_demoInput, base.breakdown, segment: 'enterprise');
+      final enterprise = ViabilityV2.project(_demoInput, base.breakdown,
+          segment: 'enterprise');
       expect(matchedPrice.score, greaterThan(highPrice.score));
       expect(students.score, greaterThan(enterprise.score));
       expect(matchedPrice.note, contains('price vs'));

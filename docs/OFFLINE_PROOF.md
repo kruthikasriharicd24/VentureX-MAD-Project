@@ -1,43 +1,34 @@
-# VentureX — Offline proof
+# Network and data boundary
 
-These checks were run from the project root on Windows/PowerShell after the final debug build.
+VentureX is online-first and Supabase-authoritative. The old “offline-only”
+guarantee no longer applies: the app requires a configured Supabase project for
+accounts and persistent data.
 
-## 1. Manifest sources
+## What is local
+- The explainable evaluator runs entirely on the device.
+- Sentiment, aspects, TF-IDF/BM25, clustering, scoring, projections and PDF
+  generation make no network call.
+- SQLite (`venturex_flutter.db`) caches the bundled synthetic benchmark and
+  evaluator data. It is not an auth or authoritative-data backend.
+- `shared_preferences` stores typed settings and the watchlist.
+- Secure session storage keeps the persisted Supabase session token.
 
-```powershell
-Select-String -Path 'android\app\src\main\AndroidManifest.xml','android\app\src\debug\AndroidManifest.xml','android\app\src\profile\AndroidManifest.xml' -Pattern '<uses-permission[^>]*INTERNET'
-```
+## What is remote
+- Supabase Auth, Postgres (profiles, ideas, reviews, saves, notifications,
+  evaluations), Storage and Realtime.
+- Only the project URL and publishable/anon key are injected at build time.
+- The `service_role` key is never present in Dart, assets or CI logs.
 
-Result: **no output**. No manifest declares `android.permission.INTERNET`; the only textual mentions are offline-assurance comments in the debug/profile manifests.
+## Failure behaviour
+- Missing/malformed configuration: labelled setup-required screen with retry.
+- Network or PostgREST failure: typed error with retry; no fake local success.
+- RLS rejection: the cloud call fails and the UI shows the server error.
 
-## 2. Built APK permissions
-
-```powershell
-& 'C:\Users\Srihari\AppData\Local\Android\Sdk\build-tools\36.0.0\aapt.exe' dump permissions 'build\app\outputs\flutter-apk\app-debug.apk'
-```
-
-Result includes `USE_BIOMETRIC`/`USE_FINGERPRINT`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`/`FOREGROUND_SERVICE_SHORT_SERVICE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, the WorkManager receiver permission and the WorkManager-contributed `ACCESS_NETWORK_STATE`, but **no `android.permission.INTERNET`**. `ACCESS_NETWORK_STATE` is observed only for WorkManager scheduling; no VentureX Dart or Kotlin code opens a socket, URL connection or HTTP client.
-
-## 3. Package manifest
-
-```powershell
-Select-String -Path 'pubspec.yaml' -Pattern '^\s{2}(http|dio|supabase|firebase|firebase_core|connectivity|web_socket_channel|graphql|amqp|openai|google_generative_ai):' -CaseSensitive:$false
-```
-
-Result: **no output**. No networking, cloud or LLM package is declared. `share_plus`, `workmanager` and `path_provider` are local platform channels, not network clients.
-
-## 4. Keys, secrets and environment files
-
-```powershell
-Get-ChildItem -Path lib -Recurse -File | Select-String -Pattern 'apiKey|api_key|API_KEY|AIza|sk-[A-Za-z0-9]|OPENAI|GEMINI|\.env\b'
-```
-
-Result: **no output**. There is no API key literal, provider token, `.env` reference or remote endpoint configuration in application code. The only `https://` strings are synthetic company website labels in `lib/data/seed.dart`; they are displayed as text and never requested.
-
-## 5. Runtime behaviour
-
-- Sentiment, aspects, TF-IDF/BM25, clustering, Monte Carlo, sensitivity, what-if and PDF generation are pure Dart functions in `lib/logic/` and `lib/core/pdf_report.dart`.
-- `AppRepository` talks only to SQLite. `SettingsStore` talks only to `SharedPreferences`. `SecureSession` talks only to the platform keystore.
-- Report sharing uses the OS share sheet; it writes a local temporary PDF and never uploads it.
-
-Conclusion: the shipped app has no Internet permission, no keys and no code path that performs a network request.
+## Evidence
+- `lib/core/supabase_service.dart` builds the single client from `--dart-define`
+  values and never reads a service key.
+- `lib/data/backend.dart` requires a configured client for every data operation.
+- `docs/SECURITY.md` and `docs/SUPABASE_SETUP.md` describe the credential and RLS
+  contract.
+- `flutter analyze --no-pub` / `flutter test --no-pub` results are recorded in
+  `docs/progress/IMPLEMENTATION_LOG.md`.

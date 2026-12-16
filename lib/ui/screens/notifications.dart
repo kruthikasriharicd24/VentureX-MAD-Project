@@ -8,8 +8,8 @@ import 'package:venturex/core/routes.dart';
 import 'package:venturex/data/cloud_models.dart';
 import 'package:venturex/state/discovery_state.dart';
 
-/// Server-backed activity feed. In demo mode it explains that notifications
-/// require a connected workspace instead of inventing local events.
+/// Server-backed activity feed. Without a Supabase session it explains that
+/// notifications require a connected workspace instead of inventing events.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -48,23 +48,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     title: 'Notifications',
                     subtitle: state.isCloud
                         ? 'Feedback and saves from your connected workspace.'
-                        : 'Connect Supabase to receive real activity alerts.',
+                        : VxConfig.configErrorMessage,
                     child: VxSentimentPill(
                       label: state.isCloud
                           ? '$unread unread'
-                          : 'Waiting for a connected workspace',
+                          : 'SUPABASE SETUP REQUIRED',
                       icon: state.isCloud
                           ? Icons.notifications_active_outlined
-                          : Icons.info_outline,
+                          : Icons.cloud_off_outlined,
                       color: VxTokens.onBrand(context),
                     ),
                   ),
                   const SizedBox(height: VxTokens.spaceLg),
                   if (!state.isCloud)
                     VxEmptyState(
-                      title: 'Waiting for a connected workspace',
+                      title: 'Supabase is not configured',
                       message:
-                          'Connect Supabase to receive activity alerts from reviews and saves.',
+                          'Add SUPABASE_URL and SUPABASE_ANON_KEY, apply the migrations, then retry.',
                       actionLabel: 'Back to discovery',
                       onAction: () => context.go(VxRoutes.discover),
                     )
@@ -77,7 +77,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   else
                     ...state.notifications.map(
                       (item) => Padding(
-                        padding: const EdgeInsets.only(bottom: VxTokens.spaceSm),
+                        padding:
+                            const EdgeInsets.only(bottom: VxTokens.spaceSm),
                         child: _NotificationTile(item: item),
                       ),
                     ),
@@ -121,7 +122,9 @@ class _NotificationTile extends StatelessWidget {
                 ? scheme.surfaceContainerHighest
                 : scheme.primaryContainer,
             child: Icon(
-              item.type == 'review' ? Icons.rate_review_outlined : Icons.info_outline,
+              item.type == 'review'
+                  ? Icons.rate_review_outlined
+                  : Icons.info_outline,
               color: item.isRead ? scheme.onSurfaceVariant : scheme.primary,
               size: 19,
             ),
@@ -134,7 +137,8 @@ class _NotificationTile extends StatelessWidget {
                 Text(
                   item.title,
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: item.isRead ? FontWeight.w500 : FontWeight.w700,
+                        fontWeight:
+                            item.isRead ? FontWeight.w500 : FontWeight.w700,
                       ),
                 ),
                 const SizedBox(height: VxTokens.spaceXs),

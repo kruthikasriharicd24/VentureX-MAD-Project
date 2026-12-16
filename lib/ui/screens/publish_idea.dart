@@ -10,6 +10,7 @@ import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/core/validator.dart';
 import 'package:venturex/data/backend.dart';
+import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/discovery_state.dart';
 
 /// Multi-step publishing flow for founders. Every field maps to a real column
@@ -30,12 +31,16 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
   final _solution = TextEditingController();
   final _audience = TextEditingController();
   final _feature = TextEditingController();
+  final _country = TextEditingController();
+  final _state = TextEditingController();
+  final _city = TextEditingController();
   final _features = <String>[];
   String _category = 'EdTech';
   String? _error;
   XFile? _image;
   String? _imageUrl;
   bool _uploading = false;
+  bool _locationHydrated = false;
 
   static const String _pickImageLabel = 'Choose image';
 
@@ -50,9 +55,29 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
   ];
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_locationHydrated) return;
+    _locationHydrated = true;
+    final profile = context.read<AppState>().cloudProfile;
+    _country.text = profile?.country ?? '';
+    _state.text = profile?.stateRegion ?? '';
+    _city.text = profile?.city ?? '';
+  }
+
+  @override
   void dispose() {
     for (final controller in [
-      _title, _tagline, _description, _problem, _solution, _audience, _feature,
+      _title,
+      _tagline,
+      _description,
+      _problem,
+      _solution,
+      _audience,
+      _feature,
+      _country,
+      _state,
+      _city,
     ]) {
       controller.dispose();
     }
@@ -79,7 +104,7 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
     final backend = context.read<Backend>();
     if (!backend.isCloud) {
       setState(() => _error =
-          'Image upload requires a connected Supabase workspace. The idea can still be published without a cover.');
+          'Image upload requires Supabase. Configure the project and retry, or publish without a cover.');
       return;
     }
     setState(() {
@@ -115,6 +140,10 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
       if (_audience.text.trim().length < 4) {
         return 'Tell us who this is for';
       }
+      final locationError = Validator.locationField(_country.text, 'Country') ??
+          Validator.locationField(_state.text, 'State/Region') ??
+          Validator.locationField(_city.text, 'City');
+      if (locationError != null) return locationError;
     }
     return null;
   }
@@ -142,6 +171,9 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
       targetAudience: _audience.text.trim(),
       features: List.unmodifiable(_features),
       imageUrl: _imageUrl,
+      country: _country.text.trim(),
+      stateRegion: _state.text.trim(),
+      city: _city.text.trim(),
     );
     if (!mounted) return;
     if (!created) {
@@ -159,6 +191,27 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<DiscoveryState>();
+    final app = context.watch<AppState>();
+    if (app.isReviewer) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Reviewer workspace'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.go(VxRoutes.discover),
+          ),
+        ),
+        body: Center(
+          child: VxEmptyState(
+            title: 'Publishing is an Entrepreneur workflow',
+            message:
+                'Your account is registered as a Reviewer. Browse startups and submit structured feedback instead.',
+            actionLabel: 'Open reviewer workspace',
+            onAction: () => context.go(VxRoutes.reviewer),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Publish your idea'),
@@ -250,6 +303,31 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
                             controller: _audience,
                           ),
                           const SizedBox(height: VxTokens.spaceMd),
+                          VxSectionHeader(
+                            title: 'Market area',
+                            subtitle:
+                                'Used for geographic analysis. Values are normalized before comparison.',
+                            icon: Icons.public_outlined,
+                          ),
+                          const SizedBox(height: VxTokens.spaceSm),
+                          _field(
+                            label: 'Country',
+                            hint: 'e.g. India',
+                            controller: _country,
+                          ),
+                          const SizedBox(height: VxTokens.spaceMd),
+                          _field(
+                            label: 'State/Region',
+                            hint: 'e.g. Karnataka',
+                            controller: _state,
+                          ),
+                          const SizedBox(height: VxTokens.spaceMd),
+                          _field(
+                            label: 'City',
+                            hint: 'e.g. Bengaluru',
+                            controller: _city,
+                          ),
+                          const SizedBox(height: VxTokens.spaceMd),
                           TextField(
                             controller: _feature,
                             decoration: InputDecoration(
@@ -292,17 +370,19 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
                           VxSectionHeader(
                             title: 'Cover image',
                             subtitle: state.isCloud
-                                ? 'Optional · uploaded to your Storage folder'
-                                : 'Optional · requires a connected workspace',
+                                ? 'Optional · uploaded to your Supabase Storage folder'
+                                : 'Optional · requires Supabase configuration',
                             icon: Icons.image_outlined,
                           ),
                           const SizedBox(height: VxTokens.spaceSm),
                           Row(
                             children: [
                               OutlinedButton.icon(
-                                onPressed:
-                                    _uploading || !state.isCloud ? null : _pickImage,
-                                icon: const Icon(Icons.add_photo_alternate_outlined),
+                                onPressed: _uploading || !state.isCloud
+                                    ? null
+                                    : _pickImage,
+                                icon: const Icon(
+                                    Icons.add_photo_alternate_outlined),
                                 label: const Text(_pickImageLabel),
                               ),
                               const SizedBox(width: VxTokens.spaceSm),
@@ -312,7 +392,8 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
                                     onPressed: _uploading || _imageUrl != null
                                         ? null
                                         : _uploadImage,
-                                    icon: const Icon(Icons.cloud_upload_outlined),
+                                    icon:
+                                        const Icon(Icons.cloud_upload_outlined),
                                     label: Text(_imageUrl != null
                                         ? 'Cover uploaded'
                                         : _uploading
@@ -336,7 +417,9 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
                           ],
                           const SizedBox(height: VxTokens.spaceLg),
                           Text(
-                            _title.text.trim().isEmpty ? 'Untitled idea' : _title.text.trim(),
+                            _title.text.trim().isEmpty
+                                ? 'Untitled idea'
+                                : _title.text.trim(),
                             style: Theme.of(context).textTheme.headlineSmall,
                           ),
                           const SizedBox(height: VxTokens.spaceSm),
@@ -347,19 +430,21 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
                           const SizedBox(height: VxTokens.spaceMd),
                           Text(
                             _description.text.trim(),
-                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                  height: 1.6,
-                                ),
+                            style:
+                                Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                      height: 1.6,
+                                    ),
                           ),
                           Padding(
-                            padding: const EdgeInsets.only(top: VxTokens.spaceMd),
+                            padding:
+                                const EdgeInsets.only(top: VxTokens.spaceMd),
                             child: VxSentimentPill(
                               label: state.isCloud
-                                  ? 'Saved to your workspace'
-                                  : 'Saved to the local demo workspace',
+                                  ? 'Publishes to your Supabase workspace'
+                                  : 'Supabase setup required before publishing',
                               icon: state.isCloud
                                   ? Icons.cloud_done_outlined
-                                  : Icons.info_outline,
+                                  : Icons.cloud_off_outlined,
                               color: state.isCloud
                                   ? VxColors.positive
                                   : VxColors.warning,
@@ -370,7 +455,8 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
                           const SizedBox(height: VxTokens.spaceMd),
                           Text(
                             _error!,
-                            style: TextStyle(color: Theme.of(context).colorScheme.error),
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error),
                           ),
                         ],
                         const SizedBox(height: VxTokens.spaceLg),
@@ -379,12 +465,12 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
                             if (_step > 0)
                               Expanded(
                                 child: OutlinedButton(
-                                  onPressed: () =>
-                                      setState(() => _step--),
+                                  onPressed: () => setState(() => _step--),
                                   child: const Text('Back'),
                                 ),
                               ),
-                            if (_step > 0) const SizedBox(width: VxTokens.spaceSm),
+                            if (_step > 0)
+                              const SizedBox(width: VxTokens.spaceSm),
                             Expanded(
                               flex: 2,
                               child: VxPrimaryButton(

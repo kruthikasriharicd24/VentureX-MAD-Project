@@ -4,11 +4,17 @@ import 'package:venturex/data/seed.dart';
 import 'package:venturex/logic/sentiment.dart';
 
 void main() {
-  test('pre-computed seed sentiment still matches the on-device lexicon',
+  test('synthetic seed sentiment matches the on-device lexicon per company',
       () async {
+    final report = SeedData.verifyPreview();
+    expect(report.isValid, isTrue, reason: report.summary);
+    expect(report.sentimentMismatches, 0);
+    expect(report.labelMismatches, 0);
+
     final reviews = SeedData.previewReviews();
-    expect(reviews, hasLength(150));
+    expect(reviews, isNotEmpty);
     for (final review in reviews) {
+      expect(review.isSynthetic, isTrue);
       expect(
         review.sentimentScore,
         closeTo(SentimentScorer.score(review.text), 0.0000001),

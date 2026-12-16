@@ -11,11 +11,11 @@ import 'package:venturex/ui/screens/evaluate.dart';
 import 'package:venturex/ui/screens/shell.dart';
 
 Finder _field(String label) => find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField && widget.decoration?.labelText == label,
+      (widget) => widget is TextField && widget.decoration?.labelText == label,
     );
 
-Widget _withApp(AppState app, Widget child) => ChangeNotifierProvider<AppState>.value(
+Widget _withApp(AppState app, Widget child) =>
+    ChangeNotifierProvider<AppState>.value(
       value: app,
       child: MaterialApp(home: child),
     );
@@ -53,11 +53,10 @@ void main() {
     expect(signIn.onTap, isNotNull);
   });
 
-  testWidgets('persisted demo mode hydrates the evaluator fields',
+  testWidgets('persisted sample benchmark hydrates the evaluator fields',
       (tester) async {
     await _phone(tester);
-    final app = AppState(AppRepository(AppDatabase.instance))
-      ..demoMode = true;
+    final app = AppState(AppRepository(AppDatabase.instance))..demoMode = true;
     await tester.pumpWidget(MultiProvider(
       providers: [
         ChangeNotifierProvider<AppState>.value(value: app),
@@ -67,8 +66,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Demo mode is on — the sample idea is loaded.'),
-        findsOneWidget);
+    expect(
+      find.text('Sample benchmark loaded — the bundled idea is prefilled.'),
+      findsOneWidget,
+    );
     expect(
       tester.widget<TextField>(_field('Idea name')).controller!.text,
       'StudyLoop',
@@ -92,7 +93,13 @@ void main() {
     expect(scope.canPop, isTrue);
     expect(scope.onPopInvokedWithResult, isNull);
 
-    for (final label in ['Home', 'Companies', 'Evaluate', 'History', 'Profile']) {
+    for (final label in [
+      'Home',
+      'Companies',
+      'Evaluate',
+      'History',
+      'Profile'
+    ]) {
       expect(find.text(label), findsOneWidget);
     }
   });

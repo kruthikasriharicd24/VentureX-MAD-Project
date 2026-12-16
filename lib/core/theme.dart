@@ -1,74 +1,101 @@
 import 'package:flutter/material.dart';
 
-/// VentureX editorial palette.
+/// VentureX visual language.
 ///
-/// Light palette is derived from the MOYA reference (warm ivory, beige, olive).
-/// The dark palette is derived from the KOH reference (near-black charcoal with
-/// warm stone overlays). All names used by existing screens are retained so
-/// the visual refresh does not break working business logic.
+/// The presentation reference is a dark fintech wallet: near-black canvas,
+/// raised graphite cards, one neon-lime accent and oversized numeric type.
+/// Those values live here as the default theme. The legacy editorial names are
+/// kept so every screen and widget keeps compiling while it inherits the new
+/// look instead of forking into a second component set.
 class VxColors {
   VxColors._();
 
-  static const Color ivory = Color(0xFFF5F0E6);
-  static const Color beige = Color(0xFFE8DFD0);
-  static const Color olive = Color(0xFF343D2C);
-  static const Color forest = Color(0xFF45543C);
-  static const Color sage = Color(0xFFA5AD96);
-  static const Color charcoal = Color(0xFF25251F);
+  // ---------- core canvas ----------
+  static const Color night = Color(0xFF07090C);
+  static const Color charcoal = Color(0xFF0B0E13);
+  static const Color graphite = Color(0xFF121821);
+  static const Color slate = Color(0xFF1A222C);
+
+  /// Lime accent from the reference (balance card, primary action, FAB).
+  static const Color lime = Color(0xFFC9FF4D);
+  static const Color limeSoft = Color(0xFFE2FF9A);
+  static const Color limeDeep = Color(0xFFA6E62E);
+
+  static const Color chalk = Color(0xFFF4F7F1);
+  static const Color smoke = Color(0xFF98A3AF);
+  static const Color hairline = Color(0xFF242C37);
+
+  // ---------- legacy names (kept for compatibility) ----------
+  static const Color ivory = Color(0xFFF4F7F1);
+  static const Color beige = Color(0xFFE9E7DE);
+  static const Color olive = Color(0xFF243018);
+  static const Color forest = Color(0xFF33421F);
+  static const Color sage = Color(0xFFB7C9A2);
   static const Color paper = Color(0xFFFFFFFF);
-  static const Color stone = Color(0xFFCBC5B9);
-  static const Color parchment = Color(0xFFDDD2BF);
-  static const Color night = Color(0xFF0E0E0E);
+  static const Color stone = Color(0xFFCBC9C0);
+  static const Color parchment = Color(0xFFDDD8CB);
 
-  static const Color primary = olive;
-  static const Color secondary = forest;
-  static const Color tertiary = Color(0xFF8C6A4A);
-  static const Color brandStart = olive;
-  static const Color brandMid = forest;
-  static const Color brandEnd = Color(0xFF6B7559);
-  static const Color brandSoft = beige;
-  static const Color canvas = ivory;
-  static const Color ink = charcoal;
-  static const Color muted = Color(0xFF6F6B5F);
+  static const Color primary = lime;
+  static const Color secondary = Color(0xFF7FB2FF);
+  static const Color tertiary = Color(0xFFB48CFF);
+  static const Color brandStart = Color(0xFF0A0D11);
+  static const Color brandMid = Color(0xFF141B10);
+  static const Color brandEnd = Color(0xFF24330F);
+  static const Color brandSoft = Color(0xFFE9F6CF);
+  static const Color canvas = night;
+  static const Color ink = chalk;
+  static const Color muted = smoke;
 
-  static const Color positive = Color(0xFF3E5B39);
-  static const Color positiveBright = Color(0xFF9FBE86);
-  static const Color positiveContainer = Color(0xFFE2E9D8);
-  static const Color negative = Color(0xFF8B4A3F);
-  static const Color negativeBright = Color(0xFFD79A8D);
-  static const Color negativeContainer = Color(0xFFF2E2DD);
-  static const Color warning = Color(0xFF8A6A33);
-  static const Color warningBright = Color(0xFFD9BC7C);
-  static const Color warningContainer = Color(0xFFF3E9D2);
-  static const Color star = Color(0xFFA9823C);
+  static const Color positive = Color(0xFF9BE86A);
+  static const Color positiveBright = Color(0xFFB8FF7A);
+  static const Color positiveContainer = Color(0xFF1B2A12);
+  static const Color negative = Color(0xFFFF6B6B);
+  static const Color negativeBright = Color(0xFFFF8A8A);
+  static const Color negativeContainer = Color(0xFF2A1517);
+  static const Color warning = Color(0xFFFFC861);
+  static const Color warningBright = Color(0xFFFFD98A);
+  static const Color warningContainer = Color(0xFF2A2011);
+  static const Color star = Color(0xFFFFD166);
 
+  /// Dark hero used behind page titles.
   static const LinearGradient brandGradient = LinearGradient(
-    colors: [brandStart, brandMid, brandEnd],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF0C100A), Color(0xFF161F12), Color(0xFF21300F)],
   );
 
-  /// Immersive dark treatment inspired by the KOH reference.
+  /// Immersive gradient for splash/auth.
   static const LinearGradient coolGradient = LinearGradient(
-    colors: [night, olive, Color(0xFF6B7258)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [night, Color(0xFF10160D), Color(0xFF1D2A10)],
+  );
+
+  /// Signature lime balance card from the reference.
+  static const LinearGradient limeGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFE6FF8F), lime, Color(0xFF9FE32B)],
   );
 
   static Color categoryColor(String category) {
     switch (category.trim().toLowerCase()) {
       case 'edtech':
-        return const Color(0xFF45543C);
+        return const Color(0xFF9BE86A);
       case 'fintech':
-        return const Color(0xFF6B7258);
+        return lime;
       case 'food delivery':
-        return const Color(0xFF8C6A4A);
+        return const Color(0xFFFFB86B);
       case 'healthtech':
-        return const Color(0xFF7A8B72);
+        return const Color(0xFF6FE3C1);
       case 'e-commerce':
-        return const Color(0xFF8C7B61);
+        return const Color(0xFFC9A6FF);
       case 'mobility':
-        return const Color(0xFF5C6B5A);
+        return const Color(0xFF7FB2FF);
       case 'saas':
-        return const Color(0xFF343D2C);
+        return const Color(0xFFFFD166);
       default:
-        return const Color(0xFF6F6B5F);
+        return smoke;
     }
   }
 
@@ -108,21 +135,33 @@ ThemeData buildVxTheme({
   final isDark = brightness == Brightness.dark;
   final scheme = colorScheme ??
       ColorScheme.fromSeed(
-        seedColor: VxColors.olive,
+        seedColor: VxColors.lime,
         brightness: brightness,
-        primary: isDark ? VxColors.sage : VxColors.olive,
-        secondary: isDark ? VxColors.stone : VxColors.forest,
+        primary: isDark ? VxColors.lime : VxColors.olive,
+        onPrimary: isDark ? VxColors.night : VxColors.paper,
+        primaryContainer:
+            isDark ? const Color(0xFF223312) : const Color(0xFFE7F3CE),
+        onPrimaryContainer:
+            isDark ? VxColors.limeSoft : const Color(0xFF1A2410),
+        secondary: isDark ? VxColors.secondary : VxColors.forest,
         tertiary: VxColors.tertiary,
-        surface: isDark ? const Color(0xFF171714) : VxColors.ivory,
-        onSurface: isDark ? VxColors.stone : VxColors.charcoal,
-        error: isDark ? VxColors.negativeBright : VxColors.negative,
+        surface: isDark ? VxColors.night : const Color(0xFFF7F8F3),
+        onSurface: isDark ? VxColors.chalk : VxColors.charcoal,
+        onSurfaceVariant: isDark ? VxColors.smoke : const Color(0xFF5D655C),
+        outline: isDark ? VxColors.hairline : const Color(0xFFC9CCC2),
+        surfaceContainerLow: isDark ? VxColors.charcoal : Colors.white,
+        surfaceContainerHighest:
+            isDark ? VxColors.slate : const Color(0xFFEFEFE7),
+        error: isDark ? VxColors.negativeBright : const Color(0xFF9E2A2B),
       );
 
-  const displayFont = 'Fraunces';
+  // One geometric sans across the product: the reference has no serif.
+  const displayFont = 'DMSans';
   const bodyFont = 'DMSans';
 
   return ThemeData(
     useMaterial3: true,
+    brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
     fontFamily: bodyFont,
@@ -130,94 +169,126 @@ ThemeData buildVxTheme({
     textTheme: TextTheme(
       displayLarge: TextStyle(
           fontFamily: displayFont,
-          fontSize: 48,
-          height: 54 / 48,
-          fontWeight: FontWeight.w500,
-          letterSpacing: -1.5),
+          fontSize: 46,
+          height: 50 / 46,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -1.8),
       displayMedium: TextStyle(
           fontFamily: displayFont,
-          fontSize: 40,
-          height: 46 / 40,
-          fontWeight: FontWeight.w500,
-          letterSpacing: -1.2),
+          fontSize: 38,
+          height: 42 / 38,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -1.4),
       displaySmall: TextStyle(
           fontFamily: displayFont,
-          fontSize: 34,
-          height: 40 / 34,
-          fontWeight: FontWeight.w500,
-          letterSpacing: -0.9),
+          fontSize: 32,
+          height: 36 / 32,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -1.1),
       headlineLarge: TextStyle(
           fontFamily: displayFont,
-          fontSize: 32,
-          height: 38 / 32,
-          fontWeight: FontWeight.w500),
+          fontSize: 30,
+          height: 34 / 30,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.8),
       headlineMedium: TextStyle(
           fontFamily: displayFont,
-          fontSize: 28,
-          height: 34 / 28,
-          fontWeight: FontWeight.w500,
-          letterSpacing: -0.5),
+          fontSize: 26,
+          height: 31 / 26,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.6),
       headlineSmall: TextStyle(
           fontFamily: displayFont,
-          fontSize: 24,
-          height: 31 / 24,
-          fontWeight: FontWeight.w500,
-          letterSpacing: -0.3),
+          fontSize: 22,
+          height: 27 / 22,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4),
       titleLarge: TextStyle(
           fontFamily: displayFont,
-          fontSize: 22,
-          height: 28 / 22,
-          fontWeight: FontWeight.w500),
+          fontSize: 20,
+          height: 26 / 20,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3),
       titleMedium: TextStyle(
           fontFamily: bodyFont,
-          fontSize: 17,
-          height: 24 / 17,
-          fontWeight: FontWeight.w600),
+          fontSize: 16,
+          height: 22 / 16,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.1),
       titleSmall: TextStyle(
           fontFamily: bodyFont,
-          fontSize: 15,
-          height: 22 / 15,
-          fontWeight: FontWeight.w600),
+          fontSize: 14,
+          height: 20 / 14,
+          fontWeight: FontWeight.w700),
       bodyLarge: const TextStyle(fontSize: 16, height: 24 / 16),
       bodyMedium: const TextStyle(fontSize: 14, height: 21 / 14),
       bodySmall: const TextStyle(fontSize: 12, height: 17 / 12),
       labelLarge: const TextStyle(
-          fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w600),
+          fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w700),
       labelMedium: const TextStyle(
-          fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w600,
+          fontSize: 12,
+          height: 16 / 12,
+          fontWeight: FontWeight.w700,
           letterSpacing: 0.3),
       labelSmall: const TextStyle(
-          fontSize: 11, height: 15 / 11, fontWeight: FontWeight.w500,
-          letterSpacing: 0.2),
+          fontSize: 11,
+          height: 15 / 11,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.4),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         minimumSize: const Size.fromHeight(54),
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        elevation: 0,
+        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(54),
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        foregroundColor: scheme.onSurface,
+        side: BorderSide(color: scheme.outline.withValues(alpha: 0.7)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: isDark ? VxColors.lime : VxColors.forest,
+        textStyle: const TextStyle(fontWeight: FontWeight.w700),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       elevation: 0,
-      backgroundColor: isDark
-          ? const Color(0xFF1E1E1A)
-          : VxColors.paper.withValues(alpha: 0.94),
-      indicatorColor: isDark ? VxColors.olive : VxColors.beige,
+      height: 68,
+      backgroundColor: isDark ? VxColors.charcoal : VxColors.paper,
+      indicatorColor: isDark ? VxColors.slate : VxColors.beige,
       iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
         return IconThemeData(
           color: states.contains(WidgetState.selected)
-              ? scheme.primary
+              ? (isDark ? VxColors.lime : scheme.primary)
               : scheme.onSurfaceVariant,
         );
       }),
       labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
         return TextStyle(
           color: states.contains(WidgetState.selected)
-              ? scheme.primary
+              ? (isDark ? VxColors.lime : scheme.primary)
               : scheme.onSurfaceVariant,
           fontSize: 11,
-          fontWeight: states.contains(WidgetState.selected)
-              ? FontWeight.w700
-              : FontWeight.w500,
+          fontWeight:
+              states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w600,
         );
       }),
     ),
@@ -227,56 +298,60 @@ ThemeData buildVxTheme({
       unselectedIconTheme:
           IconThemeData(color: scheme.onSurfaceVariant, size: 24),
       selectedLabelTextStyle: TextStyle(
-          color: scheme.primary, fontWeight: FontWeight.w700, fontSize: 12),
+          color: scheme.primary, fontWeight: FontWeight.w800, fontSize: 12),
       unselectedLabelTextStyle: TextStyle(
           color: scheme.onSurfaceVariant,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w600,
           fontSize: 12),
       indicatorColor: scheme.primaryContainer,
       elevation: 0,
     ),
     appBarTheme: AppBarTheme(
       centerTitle: false,
-      backgroundColor: scheme.surface.withValues(alpha: 0.94),
+      backgroundColor: isDark
+          ? VxColors.night.withValues(alpha: 0.92)
+          : scheme.surface.withValues(alpha: 0.94),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 1,
       titleTextStyle: TextStyle(
         fontFamily: displayFont,
         color: scheme.onSurface,
-        fontSize: 21,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.3,
+        fontSize: 20,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.4,
       ),
       iconTheme: IconThemeData(color: scheme.onSurface),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: isDark ? const Color(0xFF20201C) : VxColors.paper,
+      color: isDark ? VxColors.graphite : VxColors.paper,
       surfaceTintColor: Colors.transparent,
       margin: const EdgeInsets.all(8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
         side: BorderSide(
-            color: scheme.outline.withValues(alpha: isDark ? 0.18 : 0.10)),
+            color: scheme.outline.withValues(alpha: isDark ? 0.9 : 0.4)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: isDark ? const Color(0xFF24241F) : VxColors.paper,
+      fillColor: isDark ? VxColors.graphite : VxColors.paper,
+      hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.8)),
+      labelStyle: TextStyle(color: scheme.onSurfaceVariant),
       contentPadding:
           const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: scheme.outline.withValues(alpha: 0.35)),
+        borderSide: BorderSide(color: scheme.outline.withValues(alpha: 0.8)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: scheme.outline.withValues(alpha: 0.35)),
+        borderSide: BorderSide(color: scheme.outline.withValues(alpha: 0.8)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: scheme.primary, width: 2),
+        borderSide: BorderSide(color: scheme.primary, width: 1.6),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -284,66 +359,66 @@ ThemeData buildVxTheme({
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: scheme.error, width: 2),
+        borderSide: BorderSide(color: scheme.error, width: 1.6),
       ),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: isDark
-          ? VxColors.olive.withValues(alpha: 0.6)
-          : VxColors.beige.withValues(alpha: 0.7),
-      selectedColor: isDark ? VxColors.forest : VxColors.olive,
+      backgroundColor: isDark ? VxColors.slate : VxColors.beige,
+      selectedColor: isDark ? VxColors.lime : VxColors.olive,
       labelStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
       secondaryLabelStyle: TextStyle(color: scheme.onPrimary),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-      side: BorderSide(color: scheme.outline.withValues(alpha: 0.12)),
+      side: BorderSide(color: scheme.outline.withValues(alpha: 0.6)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: scheme.surface,
+      backgroundColor: isDark ? VxColors.graphite : scheme.surface,
       surfaceTintColor: Colors.transparent,
-      modalBackgroundColor: scheme.surface,
+      modalBackgroundColor: isDark ? VxColors.graphite : scheme.surface,
       showDragHandle: true,
+      dragHandleColor: scheme.onSurfaceVariant.withValues(alpha: 0.4),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: scheme.surface,
+      backgroundColor: isDark ? VxColors.graphite : scheme.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
       titleTextStyle: TextStyle(
         fontFamily: displayFont,
         color: scheme.onSurface,
-        fontSize: 22,
-        fontWeight: FontWeight.w600,
+        fontSize: 20,
+        fontWeight: FontWeight.w800,
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: isDark ? const Color(0xFF30302A) : VxColors.charcoal,
-      contentTextStyle: const TextStyle(color: VxColors.ivory, fontSize: 13),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      backgroundColor: isDark ? VxColors.slate : VxColors.charcoal,
+      contentTextStyle: TextStyle(color: VxColors.chalk, fontSize: 13),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     dividerTheme: DividerThemeData(
-      color: scheme.outline.withValues(alpha: 0.14),
+      color: scheme.outline.withValues(alpha: 0.6),
       thickness: 1,
       space: 1,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: scheme.primary,
-      linearTrackColor: scheme.primary.withValues(alpha: 0.12),
-      circularTrackColor: scheme.primary.withValues(alpha: 0.12),
+      linearTrackColor: scheme.primary.withValues(alpha: 0.14),
+      circularTrackColor: scheme.primary.withValues(alpha: 0.14),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: scheme.primary,
       foregroundColor: scheme.onPrimary,
-      elevation: 2,
+      elevation: 0,
       extendedPadding: const EdgeInsets.symmetric(horizontal: 22),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
     listTileTheme: ListTileThemeData(
       minLeadingWidth: 36,
+      iconColor: scheme.onSurfaceVariant,
       contentPadding:
           const EdgeInsets.symmetric(horizontal: VxSpacing.md, vertical: 4),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -354,11 +429,45 @@ ThemeData buildVxTheme({
     ),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF30302A) : VxColors.charcoal,
-        borderRadius: BorderRadius.circular(8),
+        color: isDark ? VxColors.slate : VxColors.charcoal,
+        borderRadius: BorderRadius.circular(10),
       ),
-      textStyle: const TextStyle(color: VxColors.ivory, fontSize: 12),
+      textStyle: const TextStyle(color: VxColors.chalk, fontSize: 12),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.onPrimary
+            : scheme.onSurfaceVariant,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.primary
+            : scheme.surfaceContainerHighest,
+      ),
+      trackOutlineColor:
+          WidgetStatePropertyAll(scheme.outline.withValues(alpha: 0.6)),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.primary
+              : Colors.transparent,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : scheme.onSurfaceVariant,
+        ),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: scheme.outline.withValues(alpha: 0.7)),
+        ),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+        ),
+      ),
     ),
   );
 }

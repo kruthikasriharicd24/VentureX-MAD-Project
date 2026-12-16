@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:venturex/core/designsystem/botanical.dart';
 import 'package:venturex/core/designsystem/motion.dart';
 import 'package:venturex/core/designsystem/shapes.dart';
 import 'package:venturex/core/designsystem/tokens.dart';
@@ -33,27 +32,55 @@ class VxHero extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: gradient ?? VxColors.brandGradient,
         borderRadius: VxRadius.xlAll,
-        boxShadow: VxElevation.tinted(VxColors.primary),
+        border: Border.all(color: VxColors.hairline.withValues(alpha: 0.9)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 26,
+            offset: Offset(0, 14),
+          ),
+        ],
       ),
       child: Stack(
         children: [
+          // A soft lime bloom replaces the botanical illustration: the
+          // reference reads as a fintech dashboard, not an editorial page.
           Positioned(
-            right: -18,
-            top: -10,
-            child: VxBotanical(
-              size: 210,
-              color: Colors.white,
-              opacity: 0.26,
-              mirrored: true,
+            right: -70,
+            top: -90,
+            child: IgnorePointer(
+              child: Container(
+                width: 260,
+                height: 260,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      VxColors.lime.withValues(alpha: 0.30),
+                      VxColors.lime.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
           Positioned(
-            left: -58,
-            bottom: -78,
-            child: VxBotanical(
-              size: 230,
-              color: Colors.white,
-              opacity: 0.13,
+            left: -40,
+            bottom: -110,
+            child: IgnorePointer(
+              child: Container(
+                width: 220,
+                height: 220,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      VxColors.lime.withValues(alpha: 0.10),
+                      VxColors.lime.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
           Padding(
@@ -72,7 +99,8 @@ class VxHero extends StatelessWidget {
                         ),
                   ),
                   const SizedBox(height: VxTokens.spaceSm),
-                  Text(title, style: VxType.title(context, color: Colors.white)),
+                  Text(title,
+                      style: VxType.title(context, color: Colors.white)),
                   const SizedBox(height: VxTokens.spaceXs),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
@@ -185,7 +213,9 @@ class VxSectionHeader extends StatelessWidget {
                 if (subtitle != null)
                   Padding(
                     padding: const EdgeInsets.only(top: VxTokens.space2xs),
-                    child: Text(subtitle!, style: VxType.caption(context, color: VxTokens.muted(context))),
+                    child: Text(subtitle!,
+                        style: VxType.caption(context,
+                            color: VxTokens.muted(context))),
                   ),
               ],
             ),
@@ -231,7 +261,8 @@ class VxMetricTile extends StatelessWidget {
           const SizedBox(height: VxTokens.spaceSm),
           Text(value, style: VxType.metric(context, color: accent)),
           const SizedBox(height: VxTokens.space2xs),
-          Text(label, style: VxType.caption(context, color: VxTokens.muted(context))),
+          Text(label,
+              style: VxType.caption(context, color: VxTokens.muted(context))),
         ],
       ),
     );
@@ -286,7 +317,9 @@ class VxSentimentPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resolved = color ??
-        (score == null ? VxTokens.primary(context) : VxTokens.forSentiment(context, score!));
+        (score == null
+            ? VxTokens.primary(context)
+            : VxTokens.forSentiment(context, score!));
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: VxTokens.spaceSm,
@@ -307,7 +340,8 @@ class VxSentimentPill extends StatelessWidget {
             Container(
               width: 6,
               height: 6,
-              decoration: BoxDecoration(color: resolved, shape: BoxShape.circle),
+              decoration:
+                  BoxDecoration(color: resolved, shape: BoxShape.circle),
             ),
           const SizedBox(width: VxTokens.space2xs),
           Text(
@@ -385,7 +419,9 @@ class VxRatingBar extends StatelessWidget {
             padding: const EdgeInsets.only(right: 1),
             child: Icon(
               filled ? Icons.star_rounded : Icons.star_border_rounded,
-              color: filled ? VxColors.star : VxTokens.muted(context).withValues(alpha: 0.45),
+              color: filled
+                  ? VxColors.star
+                  : VxTokens.muted(context).withValues(alpha: 0.45),
               size: size,
             ),
           );
@@ -425,7 +461,9 @@ class VxScoreBar extends StatelessWidget {
               if (detail != null)
                 Padding(
                   padding: const EdgeInsets.only(right: VxTokens.spaceXs),
-                  child: Text(detail!, style: VxType.caption(context, color: VxTokens.muted(context))),
+                  child: Text(detail!,
+                      style: VxType.caption(context,
+                          color: VxTokens.muted(context))),
                 ),
               Text(
                 value.toStringAsFixed(0),

@@ -50,6 +50,7 @@ class AppState extends ChangeNotifier {
   bool initialized = false;
   String? initializationError;
   UserEntity? user;
+  CloudProfile? cloudProfile;
   bool demoMode = false;
 
   /// Set by Supabase's `passwordRecovery` event so the router can hold the
@@ -95,23 +96,18 @@ class AppState extends ChangeNotifier {
         // existed; the service records it independently.
         if (cloud.recoveryPending) passwordRecovery = true;
       } else {
-        final restored = await repository.currentUser;
-        user = restored;
-        if (restored != null && SeedData.isSeedEmail(restored.email)) {
-          // Never reopen the app as a bundled showcase account. The demo login
-          // remains available for one session, then the next launch asks for
-          // the person's own name, email and password.
-          await repository.logout();
-          user = null;
-        }
-        accountCreatedAt = restored == null
-            ? null
-            : DateTime.fromMillisecondsSinceEpoch(restored.createdAt);
+        // Supabase is the only authentication authority. SQLite may still hold
+        // cached analytics/evaluator rows, but it never restores a session.
+        user = null;
+        cloudProfile = null;
+        accountCreatedAt = null;
         profileUpdatedAt = null;
+        passwordRecovery = false;
       }
       demoMode = _settings?.demoMode.value ?? false;
       initialized = true;
-    } catch (_) {
+    } catch (error, stack) {
+      debugPrint('Workspace initialization failed: $error\n$stack');
       initialized = false;
       initializationError =
           'Could not open your workspace. Check your connection and try again.';
@@ -128,6 +124,15 @@ class AppState extends ChangeNotifier {
 
   /// True only when a cloud session is actually active, not merely configured.
   bool get isCloudSignedIn => _supabase?.client?.auth.currentUser != null;
+
+  /// Role from the Supabase profile row. Defaults to entrepreneur for legacy
+  /// evaluator tests and for accounts whose profile row has not loaded yet;
+  /// writes are still authorized by RLS, so this is only a UI/state hint.
+  String get currentRole =>
+      (cloudProfile?.role ?? 'entrepreneur').toLowerCase();
+
+  bool get isEntrepreneur => currentRole == 'entrepreneur';
+  bool get isReviewer => currentRole == 'reviewer';
 
   /// Keeps the app-level session in step with Supabase: token refresh, sign-out
   /// from another screen, profile metadata updates and recovery links.
@@ -174,6 +179,7 @@ class AppState extends ChangeNotifier {
   Future<void> _applyAuthUser(User? authUser) async {
     if (authUser == null) {
       user = null;
+      cloudProfile = null;
       accountCreatedAt = null;
       profileUpdatedAt = null;
       notifyListeners();
@@ -185,6 +191,7 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       profile = null;
     }
+    cloudProfile = profile;
     user = _fromAuthUser(authUser, profile);
     accountCreatedAt =
         profile?.createdAt ?? DateTime.tryParse(authUser.createdAt);
@@ -197,16 +204,18 @@ class AppState extends ChangeNotifier {
     final metadataName = authUser.userMetadata?['display_name'] as String?;
     final candidate = (profile?.displayName ?? metadataName ?? '').trim();
     final fallback = email.split('@').first.trim();
-    final displayName =
-        candidate.isNotEmpty ? candidate : (fallback.isEmpty ? 'Founder' : fallback);
+    final displayName = candidate.isNotEmpty
+        ? candidate
+        : (fallback.isEmpty ? 'Founder' : fallback);
     return UserEntity(
       id: authUser.id.hashCode,
       email: email,
       passwordHash: 'supabase-auth',
       salt: '',
       displayName: displayName,
-      createdAt: DateTime.tryParse(authUser.createdAt)?.millisecondsSinceEpoch ??
-          DateTime.now().millisecondsSinceEpoch,
+      createdAt:
+          DateTime.tryParse(authUser.createdAt)?.millisecondsSinceEpoch ??
+              DateTime.now().millisecondsSinceEpoch,
     );
   }
 
@@ -228,7 +237,8 @@ class AppState extends ChangeNotifier {
 
   List<ReviewEntity> get reviews => repository.reviews.value;
 
-  List<EvaluationEntity> get evaluations => repository.evaluationsListenable.value;
+  List<EvaluationEntity> get evaluations =>
+      repository.evaluationsListenable.value;
 
   EvaluationEntity? evaluation(int id) {
     for (final item in evaluations) {
@@ -252,15 +262,18 @@ class AppState extends ChangeNotifier {
     CompanySort sort = CompanySort.rating,
   }) {
     final needle = query.trim().toLowerCase();
-    final items = companies.where((company) {
-      final matchesCategory =
-          category == 'All' || company.category.toLowerCase() == category.toLowerCase();
-      final matchesQuery = needle.isEmpty ||
-          company.name.toLowerCase().contains(needle) ||
-          company.description.toLowerCase().contains(needle) ||
-          company.category.toLowerCase().contains(needle);
-      return matchesCategory && matchesQuery;
-    }).map((company) => _summarize(company, reviewsFor(company.id))).toList();
+    final items = companies
+        .where((company) {
+          final matchesCategory = category == 'All' ||
+              company.category.toLowerCase() == category.toLowerCase();
+          final matchesQuery = needle.isEmpty ||
+              company.name.toLowerCase().contains(needle) ||
+              company.description.toLowerCase().contains(needle) ||
+              company.category.toLowerCase().contains(needle);
+          return matchesCategory && matchesQuery;
+        })
+        .map((company) => _summarize(company, reviewsFor(company.id)))
+        .toList();
 
     switch (sort) {
       case CompanySort.rating:
@@ -273,7 +286,9 @@ class AppState extends ChangeNotifier {
         items.sort((a, b) => b.reviewCount.compareTo(a.reviewCount));
         break;
       case CompanySort.name:
-        items.sort((a, b) => a.company.name.toLowerCase().compareTo(b.company.name.toLowerCase()));
+        items.sort((a, b) => a.company.name
+            .toLowerCase()
+            .compareTo(b.company.name.toLowerCase()));
         break;
     }
     return items;
@@ -317,10 +332,11 @@ class AppState extends ChangeNotifier {
           .where((c) => c.category.toLowerCase() == category.toLowerCase())
           .map((c) => c.id)
           .toSet();
-      final categoryReviews = reviews.where((r) => ids.contains(r.companyId)).toList();
+      final categoryReviews =
+          reviews.where((r) => ids.contains(r.companyId)).toList();
       if (categoryReviews.isEmpty) continue;
       final average = categoryReviews.fold<double>(
-          0, (sum, review) => sum + review.sentimentScore) /
+              0, (sum, review) => sum + review.sentimentScore) /
           categoryReviews.length;
       trends.add(CategoryTrend(
         category: category,
@@ -328,9 +344,8 @@ class AppState extends ChangeNotifier {
         reviewCount: categoryReviews.length,
       ));
     }
-    final recent = reviews.isEmpty
-        ? const <ReviewEntity>[]
-        : reviews.take(5).toList();
+    final recent =
+        reviews.isEmpty ? const <ReviewEntity>[] : reviews.take(5).toList();
     final viability = evaluations.isEmpty
         ? 0.0
         : evaluations.fold<double>(0, (sum, e) => sum + e.viabilityScore) /
@@ -348,15 +363,16 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  CompanySummary _summarize(CompanyEntity company, List<ReviewEntity> companyReviews) {
+  CompanySummary _summarize(
+      CompanyEntity company, List<ReviewEntity> companyReviews) {
     if (companyReviews.isEmpty) {
       return CompanySummary(company: company);
     }
-    final rating = companyReviews.fold<double>(
-        0, (sum, review) => sum + review.rating) /
-        companyReviews.length;
+    final rating =
+        companyReviews.fold<double>(0, (sum, review) => sum + review.rating) /
+            companyReviews.length;
     final sentiment = companyReviews.fold<double>(
-        0, (sum, review) => sum + review.sentimentScore) /
+            0, (sum, review) => sum + review.sentimentScore) /
         companyReviews.length;
     final positive = <String>{};
     final negative = <String>{};
@@ -365,7 +381,8 @@ class AppState extends ChangeNotifier {
           ? AspectExtractor.extract(review.text)
           : review.aspectList;
       for (final aspect in mentioned) {
-        final localSentiment = SentimentScorer.aspectSentiment(review.text, aspect);
+        final localSentiment =
+            SentimentScorer.aspectSentiment(review.text, aspect);
         if (localSentiment > 0.12) {
           positive.add(aspect);
         } else if (localSentiment < -0.12) {
@@ -386,98 +403,119 @@ class AppState extends ChangeNotifier {
   // ---------- writes ----------
 
   Future<AuthAttempt> login(String email, String password) async {
+    final cleanEmail = Validator.sanitize(email).toLowerCase();
+    final emailError = Validator.email(cleanEmail);
+    if (emailError != null) return AuthAttempt.failure(emailError);
+    if (password.isEmpty) {
+      return const AuthAttempt.failure('Password is required.');
+    }
+
     final cloud = _supabase;
-    if (cloud != null && cloud.isReady) {
-      try {
-        final response = await cloud.client!.auth.signInWithPassword(
-          email: email.trim(),
-          password: password,
-        );
-        final authUser = response.user;
-        if (authUser == null) {
-          return const AuthAttempt.failure('Sign in failed. Check your details.');
-        }
-        await _applyAuthUser(authUser);
-        return const AuthAttempt.success();
-      } on AuthException catch (e) {
-        return AuthAttempt.failure(
-          e.message.isEmpty ? 'Could not sign in right now.' : e.message,
-        );
-      } catch (_) {
-        return const AuthAttempt.failure(
-          'Could not reach the cloud workspace. Check your connection.',
-        );
-      }
-    }
-    final result = await repository.login(email, password);
-    if (result.isOk) {
-      user = result.value;
-      accountCreatedAt = DateTime.fromMillisecondsSinceEpoch(
-        result.value!.createdAt,
+    if (cloud == null || !cloud.isReady) {
+      return const AuthAttempt.failure(
+        'Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY, then restart the app.',
       );
-      notifyListeners();
-      return const AuthAttempt.success();
     }
-    return AuthAttempt.failure(result.error);
+    try {
+      final response = await cloud.client!.auth.signInWithPassword(
+        email: cleanEmail,
+        password: password,
+      );
+      final authUser = response.user;
+      if (authUser == null) {
+        return const AuthAttempt.failure('Sign in failed. Check your details.');
+      }
+      await _applyAuthUser(authUser);
+      return const AuthAttempt.success();
+    } on AuthException catch (e) {
+      return AuthAttempt.failure(
+        e.message.isEmpty ? 'Could not sign in right now.' : e.message,
+      );
+    } catch (_) {
+      return const AuthAttempt.failure(
+        'Could not connect to Supabase. Check your internet connection and try again.',
+      );
+    }
   }
 
-  Future<AuthAttempt> register(
-    String name,
-    String email,
-    String password,
-  ) async {
+  Future<AuthAttempt> register({
+    required String name,
+    required String email,
+    required String password,
+    required String confirmPassword,
+    required String role,
+    required String country,
+    required String stateRegion,
+    required String city,
+    required String phone,
+  }) async {
     final cleanName = Validator.sanitize(name);
     final cleanEmail = Validator.sanitize(email).toLowerCase();
+    final cleanCountry = Validator.sanitize(country);
+    final cleanState = Validator.sanitize(stateRegion);
+    final cleanCity = Validator.sanitize(city);
+    final cleanPhone = Validator.sanitize(phone);
+    final cleanRole = role.trim().toLowerCase();
+
     final nameError = Validator.displayName(cleanName);
     if (nameError != null) return AuthAttempt.failure(nameError);
     final emailError = Validator.email(cleanEmail);
     if (emailError != null) return AuthAttempt.failure(emailError);
+    final roleError = Validator.role(cleanRole);
+    if (roleError != null) return AuthAttempt.failure(roleError);
+    final countryError = Validator.locationField(cleanCountry, 'Country');
+    if (countryError != null) return AuthAttempt.failure(countryError);
+    final stateError = Validator.locationField(cleanState, 'State/Region');
+    if (stateError != null) return AuthAttempt.failure(stateError);
+    final cityError = Validator.locationField(cleanCity, 'City');
+    if (cityError != null) return AuthAttempt.failure(cityError);
+    final phoneError = Validator.phone(cleanPhone);
+    if (phoneError != null) return AuthAttempt.failure(phoneError);
     final passwordError = Validator.password(password);
     if (passwordError != null) return AuthAttempt.failure(passwordError);
+    final confirmError = Validator.confirmPassword(password, confirmPassword);
+    if (confirmError != null) return AuthAttempt.failure(confirmError);
 
     final cloud = _supabase;
-    if (cloud != null && cloud.isReady) {
-      try {
-        final response = await cloud.client!.auth.signUp(
-          email: cleanEmail,
-          password: password,
-          data: {'display_name': cleanName},
-        );
-        if (response.session == null) {
-          return const AuthAttempt.notice(
-            'Account created. Check your email to confirm, then sign in.',
-          );
-        }
-        final authUser = response.user;
-        if (authUser == null) {
-          return const AuthAttempt.failure('Could not create your account.');
-        }
-        await _applyAuthUser(authUser);
-        return const AuthAttempt.success();
-      } on AuthException catch (e) {
-        return AuthAttempt.failure(
-          e.message.isEmpty ? 'Could not create your account.' : e.message,
-        );
-      } catch (_) {
-        return const AuthAttempt.failure(
-          'Could not reach the cloud workspace. Check your connection.',
+    if (cloud == null || !cloud.isReady) {
+      return const AuthAttempt.failure(
+        'Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY, then restart the app.',
+      );
+    }
+    try {
+      final response = await cloud.signUp(
+        email: cleanEmail,
+        password: password,
+        displayName: cleanName,
+        role: cleanRole,
+        country: cleanCountry,
+        stateRegion: cleanState,
+        city: cleanCity,
+        phone: cleanPhone,
+      );
+      if (response.session == null) {
+        return const AuthAttempt.notice(
+          'Account created. Confirm your email, then sign in with your password.',
         );
       }
-    }
-    final result = await repository.register(name, email, password);
-    if (result.isOk) {
-      user = result.value;
-      accountCreatedAt = DateTime.fromMillisecondsSinceEpoch(
-        result.value!.createdAt,
-      );
-      notifyListeners();
+      final authUser = response.user;
+      if (authUser == null) {
+        return const AuthAttempt.failure('Could not create your account.');
+      }
+      await _applyAuthUser(authUser);
       return const AuthAttempt.success();
+    } on AuthException catch (e) {
+      return AuthAttempt.failure(
+        e.message.isEmpty ? 'Could not create your account.' : e.message,
+      );
+    } catch (_) {
+      return const AuthAttempt.failure(
+        'Could not connect to Supabase. Check your internet connection and try again.',
+      );
     }
-    return AuthAttempt.failure(result.error);
   }
 
-  /// Sends a Supabase recovery email. Local accounts have no mailbox, so the
-  /// offline workspace explains the limitation instead of pretending to send.
+  /// Sends a Supabase recovery email.
   Future<AuthAttempt> requestPasswordReset(String email) async {
     final cleanEmail = Validator.sanitize(email).toLowerCase();
     final error = Validator.email(cleanEmail);
@@ -485,9 +523,8 @@ class AppState extends ChangeNotifier {
 
     final cloud = _supabase;
     if (cloud == null || !cloud.isReady) {
-      return const AuthAttempt.notice(
-        'Password reset links need the cloud workspace. Sign in with the '
-        'password you chose, or use the demo account on this device.',
+      return const AuthAttempt.failure(
+        'Supabase is not configured. Password reset needs a configured Supabase project.',
       );
     }
     try {
@@ -501,7 +538,7 @@ class AppState extends ChangeNotifier {
       );
     } catch (_) {
       return const AuthAttempt.failure(
-        'Could not send the reset email. Check your connection.',
+        'Could not connect to Supabase. Check your internet connection and try again.',
       );
     }
   }
@@ -513,7 +550,7 @@ class AppState extends ChangeNotifier {
     final cloud = _supabase;
     if (cloud == null || !cloud.isReady) {
       return const AuthAttempt.failure(
-        'Changing a password needs the cloud workspace.',
+        'Supabase is not configured. Password update needs a configured Supabase project.',
       );
     }
     try {
@@ -527,53 +564,67 @@ class AppState extends ChangeNotifier {
       );
     } catch (_) {
       return const AuthAttempt.failure(
-        'Could not update the password. Check your connection.',
+        'Could not connect to Supabase. Check your internet connection and try again.',
       );
     }
   }
 
-  /// Renames the signed-in founder. In cloud mode the public profile row is
-  /// updated first, then auth metadata, so other screens see the new name.
-  Future<AuthAttempt> updateProfileName(String name) async {
+  /// Updates the signed-in profile in Supabase (name + location/contact fields).
+  Future<AuthAttempt> updateProfileDetails({
+    required String name,
+    String? country,
+    String? stateRegion,
+    String? city,
+    String? phone,
+    String? bio,
+  }) async {
     final current = user;
-    if (current == null) return const AuthAttempt.failure('Please sign in again');
+    if (current == null) {
+      return const AuthAttempt.failure('Please sign in again');
+    }
     final clean = Validator.sanitize(name);
     final error = Validator.displayName(clean);
     if (error != null) return AuthAttempt.failure(error);
+    final cleanCountry = country?.trim() ?? cloudProfile?.country ?? '';
+    final cleanState = stateRegion?.trim() ?? cloudProfile?.stateRegion ?? '';
+    final cleanCity = city?.trim() ?? cloudProfile?.city ?? '';
+    final cleanPhone = phone?.trim() ?? cloudProfile?.phone ?? '';
+    final countryError = Validator.locationField(cleanCountry, 'Country');
+    if (countryError != null) return AuthAttempt.failure(countryError);
+    final stateError = Validator.locationField(cleanState, 'State/Region');
+    if (stateError != null) return AuthAttempt.failure(stateError);
+    final cityError = Validator.locationField(cleanCity, 'City');
+    if (cityError != null) return AuthAttempt.failure(cityError);
+    final phoneError = Validator.phone(cleanPhone);
+    if (phoneError != null) return AuthAttempt.failure(phoneError);
 
     final cloud = _supabase;
     final authUser = cloud?.client?.auth.currentUser;
-    if (cloud != null && cloud.isReady && authUser != null) {
-      try {
-        await cloud.updateDisplayName(authUser.id, clean);
-        CloudProfile? profile;
-        try {
-          profile = await cloud.fetchProfile(authUser.id);
-        } catch (_) {
-          profile = null;
-        }
-        final saved = profile?.displayName ?? '';
-        user = current.copyWith(displayName: saved.isEmpty ? clean : saved);
-        profileUpdatedAt = profile?.updatedAt ?? DateTime.now();
-        notifyListeners();
-        return const AuthAttempt.success();
-      } on AuthException catch (e) {
-        return AuthAttempt.failure(
-          e.message.isEmpty ? 'Could not update your profile.' : e.message,
-        );
-      } catch (_) {
-        return const AuthAttempt.failure(
-          'Could not update your profile. Check your connection.',
-        );
-      }
+    if (cloud == null || !cloud.isReady || authUser == null) {
+      return const AuthAttempt.failure(
+          'No active Supabase session. Sign in again.');
     }
-
-    final result = await repository.updateDisplayName(current.id, clean);
-    if (!result.isOk) return AuthAttempt.failure(result.error);
-    user = result.value;
-    profileUpdatedAt = DateTime.now();
-    notifyListeners();
-    return const AuthAttempt.success();
+    try {
+      await cloud.updateProfile(
+        userId: authUser.id,
+        displayName: clean,
+        bio: bio,
+        country: cleanCountry,
+        stateRegion: cleanState,
+        city: cleanCity,
+        phone: cleanPhone,
+      );
+      await _applyAuthUser(authUser);
+      return const AuthAttempt.success();
+    } on AuthException catch (e) {
+      return AuthAttempt.failure(
+        e.message.isEmpty ? 'Could not update your profile.' : e.message,
+      );
+    } catch (_) {
+      return const AuthAttempt.failure(
+        'Could not connect to Supabase. Check your internet connection and try again.',
+      );
+    }
   }
 
   Future<void> logout() async {

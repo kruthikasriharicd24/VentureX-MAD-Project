@@ -14,8 +14,11 @@
 
 | Package | Purpose |
 |---|---|
+| `supabase_flutter` | Supabase Auth, Postgres, Storage and Realtime client |
+| `cached_network_image` | Remote idea-image cache |
+| `image_picker` | Optional idea cover selection |
 | `provider` | `ChangeNotifier` state and selector-based rebuilds |
-| `sqflite`, `path` | Local SQLite database, schema v3, FTS4, migrations, paged queries |
+| `sqflite`, `path` | Local SQLite evaluator cache, schema v4, FTS4, migrations, paged queries |
 | `shared_preferences` | Typed `SettingsStore` (theme, dynamic colour, biometrics, onboarding, watchlist, analytics stamp) |
 | `go_router` | Declarative typed routes, shell, auth redirect, `PopScope` |
 | `share_plus` | Native share sheet for the generated PDF and text fallback |
@@ -36,9 +39,10 @@ Exact pins are in `pubspec.yaml`; rationale is in `DEPENDENCIES.md`.
 ## Architecture decisions
 
 - Plain Dart algorithm layer with no Flutter imports → fast deterministic tests.
-- One SQLite database, seeded idempotently on first launch and migrated v1 → v3.
-- One repository with re-validation on every write and transaction-protected auxiliary tables.
+- Supabase is authoritative for auth/data; one SQLite database caches the
+  evaluator benchmark and migrates v1 → v4.
+- One repository with re-validation on every local write and transaction-protected auxiliary tables.
 - Service locator provides dependencies without code generation or annotation processing.
 - Hand-built Material 3 design system: no UI kit, no remote fonts, all charts are `CustomPainter`.
 - Custom animations are finite and bounded so screenshots and widget tests settle deterministically.
-- No network client, no API key, no cloud AI/LLM; all "intelligence" is inspectable classical code.
+- No cloud AI/LLM: all "intelligence" is inspectable classical code, computed on device.

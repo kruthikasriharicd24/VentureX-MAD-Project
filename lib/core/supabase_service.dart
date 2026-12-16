@@ -8,8 +8,8 @@ import 'package:venturex/core/config.dart';
 import 'package:venturex/data/cloud_models.dart';
 
 /// Owns the Supabase client lifecycle. Initialization is deliberately lazy and
-/// failure-tolerant: a missing key or unreachable project must not stop the app
-/// from opening its local demo workspace.
+/// failure-tolerant so the app can render a clear setup/connection error, but
+/// no cloud action is ever attempted against a missing client.
 class SupabaseService {
   SupabaseService();
 
@@ -36,7 +36,7 @@ class SupabaseService {
 
   Future<void> initialize() async {
     if (!VxConfig.isCloudConfigured) {
-      _error = 'Supabase is not configured. Running the local demo workspace.';
+      _error = VxConfig.configErrorMessage;
       return;
     }
     try {
@@ -45,8 +45,10 @@ class SupabaseService {
       // listening.
       await _watchRecoveryLinks();
       await Supabase.initialize(
-        url: VxConfig.supabaseUrl,
-        publishableKey: VxConfig.supabaseAnonKey,
+        // Validation already accepted the project URL; trimming a trailing
+        // slash keeps client endpoint joins canonical.
+        url: VxConfig.supabaseUrl.trim().replaceFirst(RegExp(r'/+$'), ''),
+        publishableKey: VxConfig.supabaseAnonKey.trim(),
       );
       _client = Supabase.instance.client;
       _authSubscription = _client!.auth.onAuthStateChange.listen((state) {
@@ -105,6 +107,33 @@ class SupabaseService {
     _recoveryPending = false;
   }
 
+  Future<AuthResponse> signUp({
+    required String email,
+    required String password,
+    required String displayName,
+    required String role,
+    required String country,
+    required String stateRegion,
+    required String city,
+    required String phone,
+  }) async {
+    final client = _client;
+    if (client == null) throw StateError('Supabase is not configured');
+    return client.auth.signUp(
+      email: email,
+      password: password,
+      data: {
+        'display_name': displayName,
+        'role': role,
+        'country': country,
+        'state_region': stateRegion,
+        'city': city,
+        'phone': phone,
+      },
+      emailRedirectTo: authRedirect,
+    );
+  }
+
   /// Sends a Supabase recovery email. The link opens
   /// `com.venturex.app://auth-callback`, which `onAuthStateChange` reports as a
   /// `passwordRecovery` event.
@@ -128,7 +157,8 @@ class SupabaseService {
     if (client == null) return null;
     final row = await client
         .from('profiles')
-        .select('id, display_name, avatar_url, bio, created_at, updated_at')
+        .select(
+            'id, display_name, avatar_url, bio, role, country, state_region, city, phone, created_at, updated_at')
         .eq('id', userId)
         .maybeSingle();
     if (row == null) return null;
@@ -137,23 +167,49 @@ class SupabaseService {
       displayName: (row['display_name'] as String? ?? '').trim(),
       avatarUrl: row['avatar_url'] as String?,
       bio: row['bio'] as String? ?? '',
+      role: ((row['role'] as String?) ?? 'entrepreneur').toLowerCase(),
+      country: (row['country'] as String?) ?? '',
+      stateRegion: (row['state_region'] as String?) ?? '',
+      city: (row['city'] as String?) ?? '',
+      phone: (row['phone'] as String?) ?? '',
       createdAt: DateTime.tryParse(row['created_at']?.toString() ?? ''),
       updatedAt: DateTime.tryParse(row['updated_at']?.toString() ?? ''),
     );
   }
 
   /// Upserts the profile row (the source of truth for the community), then
-  /// mirrors the name into auth metadata for future sessions. The upsert also
-  /// repairs an account whose trigger-created row is missing.
-  Future<void> updateDisplayName(String userId, String displayName) async {
+  /// mirrors allowed fields into auth metadata. Role is not changed here.
+  Future<void> updateProfile({
+    required String userId,
+    required String displayName,
+    String? bio,
+    String? country,
+    String? stateRegion,
+    String? city,
+    String? phone,
+  }) async {
     final client = _client;
     if (client == null) throw StateError('Supabase is not configured');
     await client.from('profiles').upsert(
-      {'id': userId, 'display_name': displayName},
+      {
+        'id': userId,
+        'display_name': displayName,
+        if (bio != null) 'bio': bio,
+        if (country != null) 'country': country,
+        if (stateRegion != null) 'state_region': stateRegion,
+        if (city != null) 'city': city,
+        if (phone != null) 'phone': phone,
+      },
       onConflict: 'id',
     );
     await client.auth.updateUser(
-      UserAttributes(data: {'display_name': displayName}),
+      UserAttributes(data: {
+        'display_name': displayName,
+        if (country != null) 'country': country,
+        if (stateRegion != null) 'state_region': stateRegion,
+        if (city != null) 'city': city,
+        if (phone != null) 'phone': phone,
+      }),
     );
   }
 }

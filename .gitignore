@@ -22,3 +22,13 @@ android/app/release/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local secrets / env
+.env
+.env.*
+*.env
+supabase/.env
+supabase/.secrets
+# Local --dart-define-from-file payloads (publishable key only, but still local)
+dart_defines.local.json
+*.local.json

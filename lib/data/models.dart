@@ -9,6 +9,10 @@ class UserEntity {
   final String displayName;
   final int createdAt;
 
+  /// Synthetic reviewers only exist to carry seeded feedback. They have no
+  /// usable password and are never offered as a sign-in option.
+  final bool isSynthetic;
+
   const UserEntity({
     this.id = 0,
     required this.email,
@@ -16,6 +20,7 @@ class UserEntity {
     required this.salt,
     required this.displayName,
     required this.createdAt,
+    this.isSynthetic = false,
   });
 
   factory UserEntity.fromMap(Map<String, Object?> map) => UserEntity(
@@ -25,6 +30,7 @@ class UserEntity {
         salt: map['salt'] as String? ?? '',
         displayName: map['display_name'] as String? ?? '',
         createdAt: (map['created_at'] as num?)?.toInt() ?? 0,
+        isSynthetic: ((map['is_synthetic'] as num?)?.toInt() ?? 0) == 1,
       );
 
   Map<String, Object?> toMap() => {
@@ -34,6 +40,7 @@ class UserEntity {
         'salt': salt,
         'display_name': displayName,
         'created_at': createdAt,
+        'is_synthetic': isSynthetic ? 1 : 0,
       };
 
   UserEntity copyWith({
@@ -43,6 +50,7 @@ class UserEntity {
     String? salt,
     String? displayName,
     int? createdAt,
+    bool? isSynthetic,
   }) =>
       UserEntity(
         id: id ?? this.id,
@@ -51,6 +59,7 @@ class UserEntity {
         salt: salt ?? this.salt,
         displayName: displayName ?? this.displayName,
         createdAt: createdAt ?? this.createdAt,
+        isSynthetic: isSynthetic ?? this.isSynthetic,
       );
 }
 
@@ -113,6 +122,10 @@ class ReviewEntity {
   final int updatedAt;
   final int helpfulCount;
 
+  /// True for seeded demonstration feedback. The UI labels these rows so a
+  /// synthetic review is never presented as a real customer quote.
+  final bool isSynthetic;
+
   const ReviewEntity({
     this.id = 0,
     required this.companyId,
@@ -125,6 +138,7 @@ class ReviewEntity {
     required this.createdAt,
     required this.updatedAt,
     this.helpfulCount = 0,
+    this.isSynthetic = false,
   });
 
   List<String> get aspectList => aspects
@@ -145,6 +159,7 @@ class ReviewEntity {
         createdAt: (map['created_at'] as num?)?.toInt() ?? 0,
         updatedAt: (map['updated_at'] as num?)?.toInt() ?? 0,
         helpfulCount: (map['helpful_count'] as num?)?.toInt() ?? 0,
+        isSynthetic: ((map['is_synthetic'] as num?)?.toInt() ?? 0) == 1,
       );
 
   Map<String, Object?> toMap() => {
@@ -159,6 +174,7 @@ class ReviewEntity {
         'created_at': createdAt,
         'updated_at': updatedAt,
         'helpful_count': helpfulCount,
+        'is_synthetic': isSynthetic ? 1 : 0,
       };
 }
 
@@ -219,7 +235,8 @@ class EvaluationEntity {
     this.themes = '',
   });
 
-  factory EvaluationEntity.fromMap(Map<String, Object?> map) => EvaluationEntity(
+  factory EvaluationEntity.fromMap(Map<String, Object?> map) =>
+      EvaluationEntity(
         id: (map['id'] as num?)?.toInt() ?? 0,
         userId: (map['user_id'] as num?)?.toInt() ?? 0,
         ideaName: map['idea_name'] as String? ?? '',

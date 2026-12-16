@@ -1,0 +1,161 @@
+========== lib/data/database.dart ==========
+300: 
+301:   Future<void> _backfillFts(Database db) async {
+302:     try {
+303:       await db.execute('''
+304:         INSERT INTO reviews_fts(rowid, review_id, title, text)
+305:         SELECT r.id, r.id, r.title, r.text FROM reviews r
+306:         LEFT JOIN reviews_fts f ON f.rowid = r.id
+307:         WHERE f.rowid IS NULL
+308:       ''');
+309:       await db.execute('''
+310:         INSERT INTO companies_fts(rowid, company_id, name, description, category)
+311:         SELECT c.id, c.id, c.name, c.description, c.category FROM companies c
+312:         LEFT JOIN companies_fts f ON f.rowid = c.id
+313:         WHERE f.rowid IS NULL
+314:       ''');
+315:     } catch (_) {
+316:       // See _createV2Objects.
+317:     }
+318:   }
+319: 
+320:   Future<T> transaction<T>(Future<T> Function(DatabaseExecutor tx) action) =>
+321:       db.transaction(action);
+322: 
+323:   // ---------- users ----------
+324: 
+325:   Future<int> insertUser(UserEntity user) =>
+326:       db.insert('users', user.toMap()..remove('id'));
+327: 
+328:   Future<UserEntity?> findUserByEmail(String email) async {
+329:     final rows = await db.query('users',
+330:         where: 'email = ?', whereArgs: [email], limit: 1);
+331:     return rows.isEmpty ? null : UserEntity.fromMap(rows.first);
+332:   }
+333: 
+334:   Future<UserEntity?> findUserById(int id) async {
+335:     final rows =
+========== lib/data/repository.dart ==========
+345:       sensitivity: jsonEncode(result.sensitivity
+346:           .map((f) => {
+347:                 'name': f.name,
+348:                 'low': f.low,
+349:                 'high': f.high,
+350:                 'delta': f.delta,
+351:                 'detail': f.detail,
+352:               })
+353:           .toList()),
+354:       themes: jsonEncode(result.themes
+355:           .map((t) => {
+356:                 'label': t.label,
+357:                 'mentions': t.mentions,
+358:                 'share': t.share,
+359:                 'representative': t.representative,
+360:                 'keywords': t.keywords,
+361:               })
+362:           .toList()),
+363:     );
+364:     final id = await _db.transaction((tx) => tx.insert(
+365:           'idea_evaluations',
+366:           entity.toMap()..remove('id'),
+367:         ));
+368:     await refresh();
+369:     return id;
+370:   }
+371: 
+372:   Future<EvaluationEntity?> evaluation(int id) => _db.evaluationById(id);
+373: 
+374:   /// Restores a deleted evaluation for its owner. Used by swipe-to-delete undo
+375:   /// so the write goes through the repository instead of touching the database
+376:   /// directly from the UI.
+377:   Future<void> restoreEvaluation(UserEntity user, EvaluationEntity item) async {
+378:     if (item.userId != user.id) return;
+379:     await _db.restoreEvaluation(item);
+380:     await refresh();
+========== lib/data/seed.dart ==========
+345:   /// removed first; user-authored rows are never touched.
+346:   static Future<void> seed(AppDatabase db) async {
+347:     final existingSynthetic = await _countSyntheticReviews(db.db);
+348:     if (existingSynthetic == _plan.length) return;
+349: 
+350:     final now = DateTime.now().millisecondsSinceEpoch;
+351: 
+352:     String q(String value) => "'${value.replaceAll("'", "''")}'";
+353:     Future<int> maxId(DatabaseExecutor executor, String table) async {
+354:       final rows = await executor.rawQuery(
+355:         'SELECT COALESCE(MAX(id), 0) AS max_id FROM $table',
+356:       );
+357:       return (rows.first['max_id'] as num?)?.toInt() ?? 0;
+358:     }
+359: 
+360:     await db.transaction((tx) async {
+361:       // Every read must go through `tx`; using the outer connection here makes
+362:       // sqflite report "database has been locked for 10 seconds".
+363:       final userBase = await maxId(tx, 'users');
+364:       final companyBase = await maxId(tx, 'companies');
+365: 
+366:       final userRows = <String>[
+367:         for (var i = 0; i < _users.length; i++)
+368:           '(${userBase + i + 1}, ${q(_users[i].email)}, '
+369:               '${q(_users[i].passwordHash)}, ${q('venturex-demo-salt-$i')}, '
+370:               '${q(_users[i].displayName)}, $now, 0)',
+371:       ];
+372:       await tx.rawInsert(
+373:         'INSERT OR IGNORE INTO users '
+374:         '(id, email, password_hash, salt, display_name, created_at, '
+375:         'is_synthetic) VALUES ${userRows.join(', ')}',
+376:       );
+377: 
+378:       final reviewerRows = <String>[
+379:         for (var slot = 0; slot < syntheticReviewerCount; slot++)
+380:           '(NULL, ${q(_reviewerEmail(slot))}, ${q('')}, ${q('')}, '
+381:               '${q(_reviewerName(slot))}, $now, 1)',
+382:       ];
+383:       await tx.rawInsert(
+384:         'INSERT OR IGNORE INTO users '
+385:         '(id, email, password_hash, salt, display_name, created_at, '
+386:         'is_synthetic) VALUES ${reviewerRows.join(', ')}',
+387:       );
+388: 
+389:       final companyRows = <String>[
+390:         for (var i = 0; i < _companies.length; i++)
+391:           '(${companyBase + i + 1}, ${q(_companies[i].name)}, '
+392:               '${q(_companies[i].name.toLowerCase())}, '
+393:               '${q(_companies[i].category)}, '
+394:               '${q(_companies[i].description)}, '
+395:               '${q('https://${_companies[i].domain}')}, '
+396:               '${userBase + 1}, ${now - i * 86400000})',
+397:       ];
+398:       await tx.rawInsert(
+399:         'INSERT OR IGNORE INTO companies '
+400:         '(id, name, normalized_name, category, description, website, '
+401:         'created_by, created_at) VALUES ${companyRows.join(', ')}',
+402:       );
+403: 
+404:       // Remove the bundled six-reviews-per-company demo rows from older
+405:       // installs. They belong to the seeded showcase accounts, never to a real
+406:       // signed-in user.
+407:       final legacyEmails = _users.map((user) => q(user.email)).join(', ');
+408:       await tx.rawDelete(
+409:         'DELETE FROM reviews WHERE user_id IN '
+410:         '(SELECT id FROM users WHERE email IN ($legacyEmails))',
+411:       );
+412: 
+413:       final companyIds = <int>[
+414:         for (final row
+415:             in await tx.query('companies', columns: ['id'], orderBy: 'id ASC'))
+416:           (row['id'] as num).toInt(),
+417:       ];
+418:       if (companyIds.length < _companies.length) {
+419:         throw StateError('Synthetic seed expected ${_companies.length} '
+420:             'companies but found ${companyIds.length}.');
+421:       }
+422: 
+423:       final reviewerIds = <int, int>{};
+424:       final reviewerRecords = await tx.query(
+425:         'users',
+426:         columns: ['id', 'email'],
+427:         where: 'is_synthetic = 1',
+428:       );
+429:       for (final row in reviewerRecords) {
+430:         final slot = _reviewerSlot(row['email'] as String? ?? '');

@@ -7,7 +7,6 @@ import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/data/backend.dart';
 import 'package:venturex/data/cloud_models.dart';
-import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/discovery_state.dart';
 
 /// Founder-facing summary backed by the same Supabase rows as discovery.
@@ -27,11 +26,7 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final backend = context.read<Backend>();
-      if (backend.isCloud) {
-        _ownerId = backend.supabase.client?.auth.currentUser?.id;
-      } else {
-        _ownerId = 'demo-${context.read<AppState>().user?.id ?? 0}';
-      }
+      _ownerId = backend.supabase.client?.auth.currentUser?.id;
       if (mounted) setState(() => _checkingOwner = false);
       final state = context.read<DiscoveryState>();
       await state.load();
@@ -91,7 +86,8 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
         body: Center(
           child: VxEmptyState(
             title: 'Sign in to see your ideas',
-            message: 'Published ideas and their feedback appear here once connected.',
+            message:
+                'Published ideas and their feedback appear here once connected.',
             actionLabel: 'Go to sign in',
             onAction: () => context.go(VxRoutes.login),
           ),
@@ -99,7 +95,8 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
       );
     }
     final state = context.watch<DiscoveryState>();
-    final owned = state.ideas.where((idea) => idea.ownerId == _ownerId).toList();
+    final owned =
+        state.ideas.where((idea) => idea.ownerId == _ownerId).toList();
     final analytics = state.analytics;
 
     return VxRefreshable(
@@ -137,8 +134,8 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
                             style: OutlinedButton.styleFrom(
                               foregroundColor: VxTokens.onBrand(context),
                               side: BorderSide(
-                                color: VxTokens.onBrand(context)
-                                    .withValues(alpha: 0.7)),
+                                  color: VxTokens.onBrand(context)
+                                      .withValues(alpha: 0.7)),
                               shape: RoundedRectangleBorder(
                                   borderRadius: VxRadius.mdAll),
                             ),
@@ -148,13 +145,14 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
                           height: VxTokens.hitTarget,
                           child: OutlinedButton.icon(
                             onPressed: () => context.go(VxRoutes.feedback),
-                            icon: const Icon(Icons.analytics_outlined, size: 17),
+                            icon:
+                                const Icon(Icons.analytics_outlined, size: 17),
                             label: const Text('Analytics'),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: VxTokens.onBrand(context),
                               side: BorderSide(
-                                color: VxTokens.onBrand(context)
-                                    .withValues(alpha: 0.7)),
+                                  color: VxTokens.onBrand(context)
+                                      .withValues(alpha: 0.7)),
                               shape: RoundedRectangleBorder(
                                   borderRadius: VxRadius.mdAll),
                             ),
@@ -167,8 +165,8 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final columns = constraints.maxWidth >= 720 ? 3 : 1;
-                      final width =
-                          (constraints.maxWidth - VxTokens.spaceSm * (columns - 1)) /
+                      final width = (constraints.maxWidth -
+                              VxTokens.spaceSm * (columns - 1)) /
                           columns;
                       return Wrap(
                         spacing: VxTokens.spaceSm,
@@ -230,7 +228,8 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
                   else
                     ...owned.map(
                       (idea) => Padding(
-                        padding: const EdgeInsets.only(bottom: VxTokens.spaceSm),
+                        padding:
+                            const EdgeInsets.only(bottom: VxTokens.spaceSm),
                         child: VxTonalCard(
                           child: Row(
                             children: [
@@ -270,15 +269,16 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
                               IconButton(
                                 tooltip: 'View idea',
                                 icon: const Icon(Icons.open_in_new),
-                                onPressed: () => context.go(
-                                    VxRoutes.startupDetail(idea.id)),
+                                onPressed: () =>
+                                    context.go(VxRoutes.startupDetail(idea.id)),
                               ),
                               IconButton(
                                 tooltip: 'Delete idea',
                                 icon: const Icon(Icons.delete_outline),
                                 onPressed: state.busy
                                     ? null
-                                    : () => _confirmDelete(context, state, idea),
+                                    : () =>
+                                        _confirmDelete(context, state, idea),
                               ),
                             ],
                           ),

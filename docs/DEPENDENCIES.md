@@ -8,7 +8,10 @@ The supplied Android brief mentions Gradle version catalogs and KSP/kapt. This p
 |---|---|---|
 | `flutter`, `flutter_test` | SDK 3.50.1 / Dart 3.14.0 | UI and tests |
 | `provider` | 6.1.5+1 | View models, inherited state, selectors |
-| `sqflite` | 2.4.6 | Local SQLite v3 schema, FTS4, paged queries |
+| `sqflite` | 2.4.6 | Local SQLite v4 cache schema, FTS4, paged queries |
+| `supabase_flutter` | 2.18.x | Auth, Postgres, Storage, Realtime |
+| `cached_network_image` | 4.0.x | Remote idea-image cache |
+| `image_picker` | 1.2.x | Optional idea cover selection |
 | `path` | 1.9.x | Database path |
 | `shared_preferences` | 2.5.3 | Typed settings and watchlist |
 | `go_router` | 16.3.0 | Typed routes, shell, redirects |
@@ -25,4 +28,4 @@ The supplied Android brief mentions Gradle version catalogs and KSP/kapt. This p
 | `path_provider` | 2.1.x | Temporary PDF file location |
 | `flutter_lints` | 6.0.0 | Analyzer rules |
 
-No HTTP/dio/GraphQL/Firebase/Supabase/LLM package is declared. The Flutter Android Gradle plugin may bring a Kotlin Gradle Plugin warning for `share_plus` and `workmanager_android`; builds still complete successfully.
+The client uses `supabase_flutter` (Auth/Postgres/Storage/Realtime) and no LLM or analytics SDK. The Flutter Android Gradle plugin may bring a Kotlin Gradle Plugin warning for `share_plus` and `workmanager_android`; builds still complete successfully.

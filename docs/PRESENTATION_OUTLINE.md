@@ -4,18 +4,19 @@
 Founders judge ideas with intuition. Startup failure literature points to missing market need and competitive pressure. Existing "AI idea validators" usually require a cloud call, a key, or a subscription.
 
 ## 2. Solution
-VentureX is an offline Android app that turns locally stored founder reviews into an explainable viability verdict: **Go**, **Tweak**, or **Reconsider**. Every number on screen has a visible source and formula.
+VentureX is a Supabase-backed startup intelligence app that turns structured founder and reviewer feedback into an explainable viability verdict: **Go**, **Tweak**, or **Reconsider**. Every number on screen has a visible source and formula, and the scoring engine runs on-device with no AI/LLM API.
 
 ## 3. Live demo script
-1. Launch — branded splash, sign in with `demo@venturex.app` / `Demo1234` (or tap **Use demo account**).
-2. Dashboard — 25 companies, 150 reviews, sentiment-by-category chart, sparkline, watchlist and latest feedback.
-3. Companies — search, category chips, filter sheet, sorting; open a company to see rating, sentiment and aspect heatmap.
-4. Watchlist — bookmark a company from its detail page and show the pinned card on Home.
-5. Reviews — edit or add a review; watch the live sentiment badge change as you type.
-6. Evaluate — tap **Load demo idea** to fill `StudyLoop` (EdTech, ₹85,000, team of 3), drag the what-if sliders, then **Evaluate idea**.
-7. Result — animated gauge, radar, four score bars, confidence interval, clustered themes, recommendations, top competitors, unmet pain points, formula, **Share report** (styled PDF with text fallback).
-8. History — save multiple ideas, swipe-to-delete with undo, compare two side by side with an overlaid radar.
-9. Profile — **Run demo evaluation**, **Open sample idea in form**, theme / Material You / biometrics, logout.
+1. Launch — branded splash, then sign in to the configured Supabase project (or register an Entrepreneur with role and location).
+2. Dashboard — 25 companies, the synthetic review catalogue (100–150 reviews per company), sentiment-by-category chart, sparkline, watchlist and latest feedback.
+3. Discovery — search, category chips and sort over Supabase data; open an idea, save it and show the owner notification.
+4. Roles — sign in as a Reviewer in a second session; show the reviewer workspace and that founder routes redirect away.
+5. Reviews — submit structured feedback as the Reviewer; show the labelled synthetic sample reviews and the live rating.
+6. Geographic analysis — open **Market areas**, filter by country/state/city and compare two areas; missing evidence shows **Unavailable**.
+7. Evaluate — as the Entrepreneur, load the sample benchmark (`StudyLoop`, EdTech, ₹85,000, team of 3), drag the what-if sliders, then **Evaluate idea**.
+8. Result — animated gauge, radar, four score bars, confidence interval, clustered themes, recommendations, top competitors, unmet pain points, formula, **Share report** (styled PDF with text fallback).
+9. History — save multiple ideas, swipe-to-delete with undo, compare two side by side with an overlaid radar.
+10. Profile — role-aware workspace links, theme / Material You / biometrics, logout.
 
 ## 4. How the score works
 ```

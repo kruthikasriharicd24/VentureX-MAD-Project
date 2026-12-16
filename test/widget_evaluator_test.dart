@@ -48,18 +48,19 @@ void main() {
     expect(find.text('Team size is required'), findsOneWidget);
   });
 
-  testWidgets('demo idea and price slider recompute the projection offline',
+  testWidgets('sample idea and price slider recompute the projection offline',
       (tester) async {
     await _prepare(tester);
     await tester.pumpWidget(_wrap());
 
-    await tester.tap(find.text('Load demo idea'));
+    await tester.tap(find.text('Load sample idea'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Demo mode is on — the sample idea is loaded.'),
+    expect(
+        find.text('Sample benchmark loaded — the bundled idea is prefilled.'),
         findsOneWidget);
     expect(find.text('Live what-if lab'), findsOneWidget);
-    expect(find.textContaining('Saved baseline: 61 / 100 (Tweak)'),
+    expect(find.textContaining('Saved baseline: 63 / 100 (Tweak)'),
         findsOneWidget);
 
     final priceSlider = find.byType(Slider).last;

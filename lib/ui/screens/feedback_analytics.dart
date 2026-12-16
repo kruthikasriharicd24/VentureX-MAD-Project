@@ -6,7 +6,6 @@ import 'package:venturex/core/config.dart';
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/data/backend.dart';
-import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/discovery_state.dart';
 
 /// Feedback analytics derived from stored reviews, not hardcoded figures.
@@ -27,11 +26,7 @@ class _FeedbackAnalyticsScreenState extends State<FeedbackAnalyticsScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final backend = context.read<Backend>();
-      if (backend.isCloud) {
-        _ownerId = backend.supabase.client?.auth.currentUser?.id;
-      } else {
-        _ownerId = 'demo-${context.read<AppState>().user?.id ?? 0}';
-      }
+      _ownerId = backend.supabase.client?.auth.currentUser?.id;
       if (mounted) setState(() => _checkingOwner = false);
       if (_ownerId != null && _ownerId!.isNotEmpty) {
         context.read<DiscoveryState>().loadAnalytics(_ownerId!);
@@ -51,7 +46,8 @@ class _FeedbackAnalyticsScreenState extends State<FeedbackAnalyticsScreen> {
         body: Center(
           child: VxEmptyState(
             title: 'Sign in to see analytics',
-            message: 'Feedback numbers appear once your workspace is connected.',
+            message:
+                'Feedback numbers appear once your workspace is connected.',
             actionLabel: 'Go to sign in',
             onAction: () => context.go(VxRoutes.login),
           ),
@@ -87,7 +83,7 @@ class _FeedbackAnalyticsScreenState extends State<FeedbackAnalyticsScreen> {
                     subtitle:
                         'Every number here is calculated from reviews stored in your workspace.',
                     child: VxSentimentPill(
-                      label: state.isCloud ? 'LIVE DATA' : 'DEMO DATA',
+                      label: state.isCloud ? 'SUPABASE DATA' : 'SETUP REQUIRED',
                       icon: Icons.analytics_outlined,
                       color: VxTokens.onBrand(context),
                     ),
@@ -96,8 +92,8 @@ class _FeedbackAnalyticsScreenState extends State<FeedbackAnalyticsScreen> {
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final columns = constraints.maxWidth >= 760 ? 4 : 2;
-                      final width =
-                          (constraints.maxWidth - VxTokens.spaceSm * (columns - 1)) /
+                      final width = (constraints.maxWidth -
+                              VxTokens.spaceSm * (columns - 1)) /
                           columns;
                       return Wrap(
                         spacing: VxTokens.spaceSm,
@@ -162,8 +158,10 @@ class _FeedbackAnalyticsScreenState extends State<FeedbackAnalyticsScreen> {
                           )
                         : Column(
                             children: [
-                              for (final entry in analytics.aspects.entries.toList()
-                                ..sort((a, b) => b.value.compareTo(a.value)))
+                              for (final entry
+                                  in analytics.aspects.entries.toList()
+                                    ..sort(
+                                        (a, b) => b.value.compareTo(a.value)))
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
                                       vertical: VxTokens.spaceXs),

@@ -15,36 +15,90 @@ import 'package:venturex/data/models.dart';
 /// which also used package `com.venturex.app` with a Room database called
 /// `venturex.db`. Reusing that filename made the Flutter app open a Room
 /// schema, so it could never seed or authenticate correctly.
+/// Schema v4 adds the synthetic-data flags used to label seeded feedback.
 class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 3;
-  static const String schemaName = 'venturex_v3.sql';
+  static const int schemaVersion = 4;
+  static const String schemaName = 'venturex_v4.sql';
 
   Database? _db;
   String? _customPath;
 
   Database get db {
     final database = _db;
-    if (database == null) throw StateError('AppDatabase.open() must be called first');
+    if (database == null) {
+      throw StateError('AppDatabase.open() must be called first');
+    }
     return database;
   }
 
   /// A custom path is useful for tests; the app uses the platform default.
+  ///
+  /// Two isolates can touch this file at once (the UI isolate and the
+  /// WorkManager analytics worker). SQLite serializes writers, but a worker
+  /// that wins the race can leave the other connection looking at a schema
+  /// snapshot without the newest table, which surfaced as
+  /// `no such table: main.review_helpful_votes` during first launch. A single
+  /// short retry plus the idempotent `_ensureAuxObjects` repair heals that.
   Future<void> open({String? path}) async {
     if (_db != null && _customPath == path) return;
     await _db?.close();
     _customPath = path;
     final resolved =
         path ?? p.join(await getDatabasesPath(), 'venturex_flutter.db');
-    _db = await openDatabase(
-      resolved,
-      version: schemaVersion,
-      onConfigure: _onConfigure,
-      onCreate: _create,
-      onUpgrade: _upgrade,
-    );
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final database = await openDatabase(
+          resolved,
+          version: schemaVersion,
+          onConfigure: _onConfigure,
+          onCreate: _create,
+          onUpgrade: _upgrade,
+        );
+        await _ensureAuxObjects(database);
+        _db = database;
+        return;
+      } on DatabaseException catch (error) {
+        if (attempt == 1) rethrow;
+        final message = error.toString();
+        // Only the concurrent-open/schema race is retried; a corrupt file must
+        // surface immediately instead of being looped on.
+        final retryable = message.contains('no such table') ||
+            message.contains('database is locked') ||
+            message.contains('database_closed');
+        if (!retryable) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
+    }
+  }
+
+  /// Creates the auxiliary tables that were added after the core schema. They
+  /// are idempotent, so they also repair a database created by a build whose
+  /// upgrade path missed them.
+  Future<void> _ensureAuxObjects(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS review_helpful_votes (
+        review_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (review_id, user_id),
+        FOREIGN KEY (review_id) REFERENCES reviews(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_helpful_votes_user
+      ON review_helpful_votes(user_id)
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS analytics_cache (
+        cache_key TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
   }
 
   Future<void> close() async {
@@ -73,7 +127,8 @@ class AppDatabase {
         password_hash TEXT,
         salt TEXT,
         display_name TEXT,
-        created_at INTEGER
+        created_at INTEGER,
+        is_synthetic INTEGER NOT NULL DEFAULT 0
       )
     ''');
     batch.execute('CREATE UNIQUE INDEX idx_users_email ON users(email)');
@@ -89,9 +144,11 @@ class AppDatabase {
         created_at INTEGER
       )
     ''');
-    batch.execute('CREATE UNIQUE INDEX idx_companies_normalized ON companies(normalized_name)');
+    batch.execute(
+        'CREATE UNIQUE INDEX idx_companies_normalized ON companies(normalized_name)');
     batch.execute('CREATE INDEX idx_companies_category ON companies(category)');
-    batch.execute('CREATE INDEX idx_companies_created_at ON companies(created_at)');
+    batch.execute(
+        'CREATE INDEX idx_companies_created_at ON companies(created_at)');
     batch.execute('''
       CREATE TABLE reviews (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -105,6 +162,7 @@ class AppDatabase {
         created_at INTEGER,
         updated_at INTEGER,
         helpful_count INTEGER NOT NULL DEFAULT 0,
+        is_synthetic INTEGER NOT NULL DEFAULT 0,
         FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
@@ -112,7 +170,8 @@ class AppDatabase {
     batch.execute('CREATE INDEX idx_reviews_company ON reviews(company_id)');
     batch.execute('CREATE INDEX idx_reviews_user ON reviews(user_id)');
     batch.execute('CREATE INDEX idx_reviews_created_at ON reviews(created_at)');
-    batch.execute('CREATE UNIQUE INDEX idx_reviews_company_user ON reviews(company_id, user_id)');
+    batch.execute(
+        'CREATE UNIQUE INDEX idx_reviews_company_user ON reviews(company_id, user_id)');
     batch.execute('''
       CREATE TABLE idea_evaluations (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -142,8 +201,10 @@ class AppDatabase {
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     ''');
-    batch.execute('CREATE INDEX idx_evaluations_user ON idea_evaluations(user_id)');
-    batch.execute('CREATE INDEX idx_evaluations_created_at ON idea_evaluations(created_at)');
+    batch.execute(
+        'CREATE INDEX idx_evaluations_user ON idea_evaluations(user_id)');
+    batch.execute(
+        'CREATE INDEX idx_evaluations_created_at ON idea_evaluations(created_at)');
     await batch.commit(noResult: true);
     await _createV2Objects(db);
   }
@@ -173,6 +234,15 @@ class AppDatabase {
       await db.execute(
           "ALTER TABLE idea_evaluations ADD COLUMN themes TEXT NOT NULL DEFAULT ''");
     }
+    if (oldVersion < 4) {
+      await db.execute(
+          'ALTER TABLE users ADD COLUMN is_synthetic INTEGER NOT NULL DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE reviews ADD COLUMN is_synthetic INTEGER NOT NULL DEFAULT 0');
+    }
+    // Older builds could set the schema version before every auxiliary object
+    // existed. The repair is idempotent, so it always runs on upgrade.
+    await _ensureAuxObjects(db);
   }
 
   /// FTS is optional on unusual SQLite builds; every query has a LIKE fallback.
@@ -225,26 +295,7 @@ class AppDatabase {
     } catch (_) {
       // FTS4 is unavailable: paged queries gracefully fall back to LIKE.
     }
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS review_helpful_votes (
-        review_id INTEGER NOT NULL,
-        user_id INTEGER NOT NULL,
-        created_at INTEGER NOT NULL,
-        PRIMARY KEY (review_id, user_id),
-        FOREIGN KEY (review_id) REFERENCES reviews(id) ON DELETE CASCADE,
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-      )
-    ''');
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_helpful_votes_user ON review_helpful_votes(user_id)
-    ''');
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS analytics_cache (
-        cache_key TEXT PRIMARY KEY,
-        payload TEXT NOT NULL,
-        updated_at INTEGER NOT NULL
-      )
-    ''');
+    await _ensureAuxObjects(db);
   }
 
   Future<void> _backfillFts(Database db) async {
@@ -275,18 +326,21 @@ class AppDatabase {
       db.insert('users', user.toMap()..remove('id'));
 
   Future<UserEntity?> findUserByEmail(String email) async {
-    final rows = await db.query('users', where: 'email = ?', whereArgs: [email], limit: 1);
+    final rows = await db.query('users',
+        where: 'email = ?', whereArgs: [email], limit: 1);
     return rows.isEmpty ? null : UserEntity.fromMap(rows.first);
   }
 
   Future<UserEntity?> findUserById(int id) async {
-    final rows = await db.query('users', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows =
+        await db.query('users', where: 'id = ?', whereArgs: [id], limit: 1);
     return rows.isEmpty ? null : UserEntity.fromMap(rows.first);
   }
 
   Future<int> countUsersByEmail(String email) async {
     final rows = await db.rawQuery(
-        'SELECT COUNT(*) AS count FROM users WHERE lower(email) = lower(?)', [email]);
+        'SELECT COUNT(*) AS count FROM users WHERE lower(email) = lower(?)',
+        [email]);
     return (rows.first['count'] as num?)?.toInt() ?? 0;
   }
 
@@ -326,7 +380,8 @@ class AppDatabase {
       args.add(category);
     }
     if (needle.isNotEmpty) {
-      where.add('(lower(name) LIKE ? OR lower(description) LIKE ? OR lower(category) LIKE ?)');
+      where.add(
+          '(lower(name) LIKE ? OR lower(description) LIKE ? OR lower(category) LIKE ?)');
       args.addAll(['%$needle%', '%$needle%', '%$needle%']);
     }
     final rows = await db.query(
@@ -341,7 +396,8 @@ class AppDatabase {
   }
 
   /// FTS4 ranked search with a LIKE fallback for SQLite builds without FTS.
-  Future<List<CompanyEntity>> searchCompanies(String query, {int limit = 50}) async {
+  Future<List<CompanyEntity>> searchCompanies(String query,
+      {int limit = 50}) async {
     final match = _ftsExpression(query);
     if (match == null) return const [];
     try {
@@ -358,7 +414,8 @@ class AppDatabase {
     final needle = query.trim().toLowerCase();
     final rows = await db.query(
       'companies',
-      where: 'lower(name) LIKE ? OR lower(description) LIKE ? OR lower(category) LIKE ?',
+      where:
+          'lower(name) LIKE ? OR lower(description) LIKE ? OR lower(category) LIKE ?',
       whereArgs: ['%$needle%', '%$needle%', '%$needle%'],
       orderBy: 'name ASC',
       limit: limit,
@@ -367,7 +424,8 @@ class AppDatabase {
   }
 
   Future<CompanyEntity?> companyById(int id) async {
-    final rows = await db.query('companies', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows =
+        await db.query('companies', where: 'id = ?', whereArgs: [id], limit: 1);
     return rows.isEmpty ? null : CompanyEntity.fromMap(rows.first);
   }
 
@@ -421,7 +479,8 @@ class AppDatabase {
   }
 
   /// FTS-backed review search, used by the directory and company detail.
-  Future<List<ReviewEntity>> searchReviews(String query, {int limit = 50}) async {
+  Future<List<ReviewEntity>> searchReviews(String query,
+      {int limit = 50}) async {
     final match = _ftsExpression(query);
     if (match == null) return const [];
     try {
@@ -448,16 +507,20 @@ class AppDatabase {
 
   Future<List<ReviewEntity>> reviewsForCompany(int companyId) async {
     final rows = await db.query('reviews',
-        where: 'company_id = ?', whereArgs: [companyId], orderBy: 'created_at DESC');
+        where: 'company_id = ?',
+        whereArgs: [companyId],
+        orderBy: 'created_at DESC');
     return rows.map(ReviewEntity.fromMap).toList();
   }
 
   Future<ReviewEntity?> reviewById(int id) async {
-    final rows = await db.query('reviews', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows =
+        await db.query('reviews', where: 'id = ?', whereArgs: [id], limit: 1);
     return rows.isEmpty ? null : ReviewEntity.fromMap(rows.first);
   }
 
-  Future<int> countForUserAtCompany(int companyId, int userId, {int exceptId = 0}) async {
+  Future<int> countForUserAtCompany(int companyId, int userId,
+      {int exceptId = 0}) async {
     final rows = await db.rawQuery(
       'SELECT COUNT(*) AS count FROM reviews WHERE company_id = ? AND user_id = ? AND id != ?',
       [companyId, userId, exceptId],
@@ -469,10 +532,11 @@ class AppDatabase {
       db.insert('reviews', review.toMap()..remove('id'));
 
   Future<int> updateReview(ReviewEntity review) =>
-      db.update('reviews', review.toMap()..remove('id'), where: 'id = ?', whereArgs: [review.id]);
+      db.update('reviews', review.toMap()..remove('id'),
+          where: 'id = ?', whereArgs: [review.id]);
 
-  Future<int> deleteReview(int id, int userId) =>
-      db.delete('reviews', where: 'id = ? AND user_id = ?', whereArgs: [id, userId]);
+  Future<int> deleteReview(int id, int userId) => db.delete('reviews',
+      where: 'id = ? AND user_id = ?', whereArgs: [id, userId]);
 
   /// Atomic helpful-vote toggle; the denormalised counter stays in sync.
   Future<bool> toggleHelpfulVote(int reviewId, int userId) async {
@@ -500,7 +564,8 @@ class AppDatabase {
         'created_at': DateTime.now().millisecondsSinceEpoch,
       });
       await tx.rawUpdate(
-          'UPDATE reviews SET helpful_count = helpful_count + 1 WHERE id = ?', [reviewId]);
+          'UPDATE reviews SET helpful_count = helpful_count + 1 WHERE id = ?',
+          [reviewId]);
       return true;
     });
   }
@@ -540,8 +605,9 @@ class AppDatabase {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
 
-  Future<int> deleteEvaluation(int id, int userId) => db.delete('idea_evaluations',
-      where: 'id = ? AND user_id = ?', whereArgs: [id, userId]);
+  Future<int> deleteEvaluation(int id, int userId) =>
+      db.delete('idea_evaluations',
+          where: 'id = ? AND user_id = ?', whereArgs: [id, userId]);
 
   // ---------- analytics cache ----------
 

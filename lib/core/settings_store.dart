@@ -15,11 +15,12 @@ class SettingsStore {
   static const _biometricsKey = 'settings.biometrics';
   static const _demoModeKey = 'demo_mode';
   static const _onboardingKey = 'settings.onboarding_complete';
+  static const _designV2Key = 'settings.design_v2';
   static const _watchlistKey = 'settings.watchlist';
   static const _analyticsKey = 'settings.analytics_cache';
   static const String lastUpdatedKey = 'settings.analytics_last_updated';
 
-  final ValueNotifier<VxThemeMode> themeMode = ValueNotifier(VxThemeMode.system);
+  final ValueNotifier<VxThemeMode> themeMode = ValueNotifier(VxThemeMode.dark);
   final ValueNotifier<bool> dynamicColor = ValueNotifier(false);
   final ValueNotifier<bool> biometrics = ValueNotifier(false);
   final ValueNotifier<bool> demoMode = ValueNotifier(false);
@@ -29,7 +30,16 @@ class SettingsStore {
   final ValueNotifier<DateTime?> lastUpdated = ValueNotifier(null);
 
   Future<void> load() async {
-    themeMode.value = VxThemeMode.values[_prefs.getInt(_themeModeKey) ?? 0];
+    // The dark fintech design is the product default. Existing installs migrate
+    // to it once; after that the user's explicit choice in Profile wins.
+    final hasDesignV2 = _prefs.getBool(_designV2Key) ?? false;
+    final storedMode = _prefs.getInt(_themeModeKey);
+    themeMode.value = hasDesignV2
+        ? VxThemeMode.values[(storedMode ?? 2).clamp(0, VxThemeMode.values.length - 1)]
+        : VxThemeMode.dark;
+    if (!hasDesignV2) {
+      await _prefs.setBool(_designV2Key, true);
+    }
     dynamicColor.value = _prefs.getBool(_dynamicColorKey) ?? false;
     biometrics.value = _prefs.getBool(_biometricsKey) ?? false;
     demoMode.value = _prefs.getBool(_demoModeKey) ?? false;

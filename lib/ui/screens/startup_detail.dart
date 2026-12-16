@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/data/cloud_models.dart';
+import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/discovery_state.dart';
 
 /// Immersive startup detail: an editorial story plus real community feedback.
@@ -29,6 +30,7 @@ class _StartupDetailScreenState extends State<StartupDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<DiscoveryState>();
+    final app = context.watch<AppState>();
     final idea = state.openIdea;
     final scheme = Theme.of(context).colorScheme;
 
@@ -53,16 +55,15 @@ class _StartupDetailScreenState extends State<StartupDetailScreen> {
                 icon: Icon(idea?.isSaved == true
                     ? Icons.bookmark
                     : Icons.bookmark_border),
-                onPressed: idea == null
-                    ? null
-                    : () => state.toggleSave(idea.id),
+                onPressed:
+                    idea == null ? null : () => state.toggleSave(idea.id),
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
               background: idea == null
                   ? const DecoratedBox(
-                      decoration: BoxDecoration(
-                          gradient: VxColors.brandGradient),
+                      decoration:
+                          BoxDecoration(gradient: VxColors.brandGradient),
                     )
                   : DecoratedBox(
                       decoration: BoxDecoration(
@@ -94,14 +95,15 @@ class _StartupDetailScreenState extends State<StartupDetailScreen> {
                                       .textTheme
                                       .labelSmall
                                       ?.copyWith(
-                                          color: Colors.white.withValues(
-                                              alpha: 0.82),
+                                          color: Colors.white
+                                              .withValues(alpha: 0.82),
                                           letterSpacing: 1.4),
                                 ),
                                 const SizedBox(height: VxTokens.spaceXs),
                                 Text(
                                   idea.title,
-                                  style: VxType.hero(context, color: Colors.white),
+                                  style:
+                                      VxType.hero(context, color: Colors.white),
                                 ),
                                 const SizedBox(height: VxTokens.spaceXs),
                                 Text(
@@ -113,8 +115,8 @@ class _StartupDetailScreenState extends State<StartupDetailScreen> {
                                       .textTheme
                                       .bodyMedium
                                       ?.copyWith(
-                                          color: Colors.white.withValues(
-                                              alpha: 0.88)),
+                                          color: Colors.white
+                                              .withValues(alpha: 0.88)),
                                 ),
                               ],
                             ),
@@ -152,14 +154,17 @@ class _StartupDetailScreenState extends State<StartupDetailScreen> {
                       VxTonalCard(
                         child: Text(
                           idea.description,
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                height: 1.6,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                    height: 1.6,
+                                  ),
                         ),
                       ),
                       const SizedBox(height: VxTokens.spaceMd),
-                      _storyBlock(context, 'Problem', idea.problem, Icons.help_outline),
-                      _storyBlock(context, 'Solution', idea.solution, Icons.lightbulb_outline),
+                      _storyBlock(
+                          context, 'Problem', idea.problem, Icons.help_outline),
+                      _storyBlock(context, 'Solution', idea.solution,
+                          Icons.lightbulb_outline),
                       _storyBlock(context, 'Target audience',
                           idea.targetAudience, Icons.people_outline),
                       if (idea.features.isNotEmpty) ...[
@@ -169,8 +174,7 @@ class _StartupDetailScreenState extends State<StartupDetailScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               VxSectionHeader(
-                                  title: 'Product features',
-                                  icon: Icons.tune),
+                                  title: 'Product features', icon: Icons.tune),
                               const SizedBox(height: VxTokens.spaceSm),
                               ...idea.features.map(
                                 (feature) => Padding(
@@ -193,24 +197,30 @@ class _StartupDetailScreenState extends State<StartupDetailScreen> {
                       const SizedBox(height: VxTokens.spaceLg),
                       VxSectionHeader(
                         title: 'Community feedback',
-                        subtitle: '${state.reviews.length} reviews from real members',
+                        subtitle:
+                            '${state.reviews.length} reviews · synthetic records are labelled',
                         icon: Icons.forum_outlined,
                       ),
                       const SizedBox(height: VxTokens.spaceSm),
                       if (state.reviews.isEmpty)
                         VxEmptyState(
-                          title: 'Be the first to review',
-                          message:
-                              'Your structured feedback helps this founder decide what to build next.',
-                          actionLabel: 'Write a review',
-                          onAction: () =>
-                              context.go(VxRoutes.startupReview(idea.id)),
+                          title: app.isReviewer
+                              ? 'Be the first to review'
+                              : 'No reviews yet',
+                          message: app.isReviewer
+                              ? 'Your structured feedback helps this founder decide what to build next.'
+                              : 'Reviewer accounts submit structured feedback on published ideas.',
+                          actionLabel: app.isReviewer ? 'Write a review' : null,
+                          onAction: app.isReviewer
+                              ? () =>
+                                  context.go(VxRoutes.startupReview(idea.id))
+                              : null,
                         )
                       else
                         ...state.reviews.map(
                           (review) => Padding(
-                            padding: const EdgeInsets.only(
-                                bottom: VxTokens.spaceSm),
+                            padding:
+                                const EdgeInsets.only(bottom: VxTokens.spaceSm),
                             child: VxTonalCard(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,10 +229,12 @@ class _StartupDetailScreenState extends State<StartupDetailScreen> {
                                     children: [
                                       CircleAvatar(
                                         radius: 16,
-                                        backgroundColor: scheme.primaryContainer,
+                                        backgroundColor:
+                                            scheme.primaryContainer,
                                         child: Text(
                                           review.authorName.isNotEmpty
-                                              ? review.authorName[0].toUpperCase()
+                                              ? review.authorName[0]
+                                                  .toUpperCase()
                                               : 'M',
                                           style: TextStyle(
                                               color: scheme.onPrimaryContainer),
@@ -244,6 +256,14 @@ class _StartupDetailScreenState extends State<StartupDetailScreen> {
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleMedium),
+                                  if (review.isSynthetic) ...[
+                                    const SizedBox(height: VxTokens.spaceXs),
+                                    VxSentimentPill(
+                                      label:
+                                          'Synthetic sample · not a real customer quote',
+                                      icon: Icons.science_outlined,
+                                    ),
+                                  ],
                                   const SizedBox(height: VxTokens.spaceXs),
                                   Text(review.body,
                                       style: Theme.of(context)
@@ -275,12 +295,22 @@ class _StartupDetailScreenState extends State<StartupDetailScreen> {
                           ),
                         ),
                       const SizedBox(height: VxTokens.spaceLg),
-                      VxPrimaryButton(
-                        label: 'Write structured feedback',
-                        icon: Icons.rate_review_outlined,
-                        onPressed: () =>
-                            context.go(VxRoutes.startupReview(idea.id)),
-                      ),
+                      if (app.isReviewer)
+                        VxPrimaryButton(
+                          label: 'Write structured feedback',
+                          icon: Icons.rate_review_outlined,
+                          onPressed: () =>
+                              context.go(VxRoutes.startupReview(idea.id)),
+                        )
+                      else
+                        Text(
+                          'Structured feedback is submitted by Reviewer accounts. '
+                          'Switch role from the profile menu if needed.',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: VxTokens.muted(context)),
+                        ),
                       const SizedBox(height: VxTokens.spaceSm),
                     ],
                   ),

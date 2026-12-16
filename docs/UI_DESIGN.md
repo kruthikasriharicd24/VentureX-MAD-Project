@@ -52,8 +52,16 @@ A three-page animated onboarding story (`/onboarding`) explains Discover → Eva
 
 - Every form field exposes `onSubmitted` and advances focus with `TextInputAction.next`; the last field submits. No form traps the keyboard on a dead action.
 - Auth, add-company, review, profile and evaluator submissions show inline errors, disable the submit button while awaited, and always clear the loading latch in a `try/catch`.
-- Demo mode hydrates the evaluator fields from persisted settings, and the what-if panel labels its live projection separately from the saved baseline.
+- Sample benchmark hydration prefills the evaluator fields from persisted settings, and the what-if panel labels its live projection separately from the saved baseline.
 - `MainShell` keeps a persistent workspace app bar and a floating rounded navigation bar; `PopScope` is transparent so system back pops detail screens instead of teleporting to Home.
-- First-launch work is one SQLite transaction with three multi-row inserts; all reads inside it use the transaction executor, so the outer connection never reports a lock. Seed passwords and review sentiment are pre-computed at build time.
+- First-launch work runs in SQLite transactions with multi-row/chunked inserts; all reads inside them use the transaction executor, so the outer connection never reports a lock. Seed password hashes and review sentiment are pre-computed at build time; the synthetic catalogue writes 100–150 labelled reviews per company in batches.
 - The branded splash paints first, then holds routing until `AppState.initialize()` finishes. A failed local open shows an inline message with **Retry**, and concurrent retries share one future.
 - WorkManager is registered only after initialization completes and checks a workspace-ready flag; queued tasks from older installs cannot open SQLite during startup.
+
+## Roles, cloud and market signals
+
+- `VxHero`, `VxTonalCard`, `VxMetricTile`, `VxSectionHeader`, `VxEmptyState` and `VxErrorState` carry the same rhythm on Home, the reviewer workspace (`/reviewer`), startup detail and geographic analysis (`/areas`), so role-specific screens do not fork the visual language.
+- Cloud screens use the shared setup-required and error states; missing Supabase configuration never renders a fake workspace.
+- Synthetic reviews are labelled inline with `VxSentimentPill` on both the local company detail and the cloud startup detail.
+- Geographic filters use the standard outlined dropdown field with 48dp targets and truncation-safe labels; comparisons explicitly render **Unavailable** instead of `0` when evidence is missing.
+- The design reference (`design_references/Give Everyday Money a Modern Home with Free Wallet App UI Kits.jpg`) informs the pill language, rounded tonal surfaces, metric tiles and single-accent palette; the light/dark editorial themes remain the approved VentureX palette.

@@ -37,7 +37,7 @@ SQLite schema v3 (exported in `docs/schema/venturex_v3.sql`):
 - `AppState` owns the repository, session, cached derived reads (`dashboard()`, `directory()`, `summaryFor()`) and all write actions.
 - `DirectoryState` holds search text, category and sort.
 - `EvaluationState` and `ReviewState` hold form fields, touched sets and inline errors.
-- Dashboard uses `context.select` plus the identity-based `DashboardData` cache so demo/user changes do not recompute all analytics.
+- Dashboard uses `context.select` plus the identity-based `DashboardData` cache so session/user changes do not recompute all analytics.
 - Watchlist updates use a targeted `ValueListenableBuilder<List<int>>` instead of rebuilding the whole tree.
 
 ## Algorithms
@@ -56,6 +56,12 @@ See `LITERATURE_REVIEW.md`. All scoring is classical, local and explainable: VAD
 - WorkManager computes analytics into a local cache instead of blocking UI.
 - Every animation is finite; `pumpAndSettle` remains deterministic.
 
-## Offline guarantee
+## Network and data boundary
 
-No HTTP client, no `INTERNET` permission, no API keys, no analytics SDK. The transitive `ACCESS_NETWORK_STATE` permission comes from WorkManager and is not used to fetch data. See `OFFLINE_PROOF.md`.
+Supabase is the authoritative auth and data backend. The Flutter client uses only
+the project URL and publishable/anon key supplied at build time; the
+`service_role` key never ships. The local SQLite file is an evaluator cache and
+synthetic benchmark, not an offline data/auth fallback. Missing or malformed
+credentials produce a setup-required screen with retry, and failed cloud calls
+surface professional errors instead of fake local success. See
+`SUPABASE_SETUP.md` and `SECURITY.md`.
