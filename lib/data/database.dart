@@ -18,13 +18,14 @@ import 'package:venturex/data/models.dart';
 /// Schema v4 adds synthetic-data labels; v5 maps local evaluations to cloud IDs;
 /// v6 persists reviewer evidence counts for plain-language score explanations.
 /// v7 stores the optional city selection and dataset version metadata;
-/// v8 persists the five-factor scores, explanations and confidence label.
+/// v8 persists the five-factor scores, explanations and confidence label;
+/// v9 stores customer-validation assumptions and unit economics.
 class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 8;
-  static const String schemaName = 'venturex_v8.sql';
+  static const int schemaVersion = 9;
+  static const String schemaName = 'venturex_v9.sql';
 
   Database? _db;
   String? _customPath;
@@ -220,6 +221,7 @@ class AppDatabase {
         factor_reasons TEXT NOT NULL DEFAULT '',
         confidence_level TEXT NOT NULL DEFAULT 'Low',
         best_fit_cities TEXT NOT NULL DEFAULT '',
+        validation_data TEXT NOT NULL DEFAULT '{}',
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     ''');
@@ -290,6 +292,10 @@ class AppDatabase {
           "ALTER TABLE idea_evaluations ADD COLUMN confidence_level TEXT NOT NULL DEFAULT 'Low'");
       await db.execute(
           "ALTER TABLE idea_evaluations ADD COLUMN best_fit_cities TEXT NOT NULL DEFAULT ''");
+    }
+    if (oldVersion < 9) {
+      await db.execute(
+          "ALTER TABLE idea_evaluations ADD COLUMN validation_data TEXT NOT NULL DEFAULT '{}'");
     }
     // Older builds could set the schema version before every auxiliary object
     // existed. The repair is idempotent, so it always runs on upgrade.
@@ -708,6 +714,19 @@ class AppDatabase {
         where: 'id = ? AND user_id = ?',
         whereArgs: [id, userId],
       );
+
+  Future<void> updateEvaluation(EvaluationEntity entity, int userId) async {
+    final values = entity.toMap()..remove('id');
+    final changed = await db.update(
+      'idea_evaluations',
+      values,
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [entity.id, userId],
+    );
+    if (changed != 1) {
+      throw StateError('Evaluation was not updated for its owner.');
+    }
+  }
 
   /// Re-inserts an evaluation with its original id so undo restores the exact
   /// row that was deleted rather than creating a lookalike with a new id.

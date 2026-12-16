@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/logic/aspects.dart';
 import 'package:venturex/logic/types.dart';
+import 'package:venturex/logic/validation_tools.dart';
 
 /// Builds the plain-text report shown in the platform share sheet.
 class ReportFormatter {
@@ -134,6 +135,33 @@ class ReportFormatter {
     }
   }
 
+  static ValidationToolsData validationData(EvaluationEntity entity) =>
+      ValidationToolsData.fromJson(entity.validationData);
+
+  static List<String> validationSummary(EvaluationEntity entity) {
+    final data = validationData(entity);
+    final format = NumberFormat.currency(
+      locale: 'en_IN',
+      symbol: '₹',
+      decimalDigits: 0,
+    );
+    final breakEven = data.customersToBreakEven;
+    return [
+      'TAM: ${format.format(data.tam)} = ${data.totalPotentialUsers} potential users × ${format.format(data.annualPricePerUser)} annual price/user',
+      'SAM: ${format.format(data.sam)} = TAM × ${data.serviceableMarketPercent}% serviceable market',
+      'SOM: ${format.format(data.som)} = SAM × ${data.targetAdoptionPercent}% target adoption',
+      'Unit economics: monthly price ${format.format(data.monthlyPrice)}, variable cost/customer ${format.format(data.variableCostPerCustomer)}, fixed costs ${format.format(data.monthlyFixedCost)}, acquisition cost/customer ${format.format(data.customerAcquisitionCost)}.',
+      'Break-even customers: ${breakEven?.toString() ?? 'not reached with these assumptions'} = fixed costs ÷ monthly contribution after variable and acquisition costs.',
+      '${data.monthlyBurnLabel}: ${format.format(data.monthlyBurnOrSurplus)} = fixed costs − monthly contribution × ${data.newCustomersPerMonth} new customers.',
+      'Customer validation: ${data.customerValidationYesCount} people reported saying yes. This is self-reported early evidence, not proof of demand.',
+      ...ValidationToolsData.surveyQuestions
+          .asMap()
+          .entries
+          .map((entry) => 'Survey ${entry.key + 1}: ${entry.value}'),
+      'Assumptions are user-provided estimates for learning, not forecasts.',
+    ];
+  }
+
   static String asText(EvaluationEntity e) {
     final buffer = StringBuffer()
       ..writeln('VENTUREX — STARTUP IDEA REPORT')
@@ -176,6 +204,9 @@ class ReportFormatter {
       buffer.writeln('Selected city: ${e.selectedCity}');
     }
     buffer
+      ..writeln()
+      ..writeln('TAM / SAM / SOM AND UNIT ECONOMICS')
+      ..writeAll(validationSummary(e).map((line) => '$line\n'))
       ..writeln()
       ..writeln('RECOMMENDATIONS');
     for (final line in e.recommendations.split('\n')) {

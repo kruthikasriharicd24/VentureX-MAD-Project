@@ -144,6 +144,21 @@ class VxPdfReport {
             ),
           ]),
           pw.SizedBox(height: 14),
+          _section(
+            'TAM / SAM / SOM and unit economics',
+            ReportFormatter.validationSummary(entity)
+                .map(
+                  (line) => pw.Padding(
+                    padding: const pw.EdgeInsets.only(bottom: 5),
+                    child: pw.Text(
+                      _t(line),
+                      style: pw.TextStyle(fontSize: 9, color: _ink),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+          pw.SizedBox(height: 14),
           _section('Recommendations', _bullets(entity.recommendations)),
           pw.SizedBox(height: 14),
           _section('Competitors in the bundled dataset', _competitors(entity)),

@@ -141,6 +141,19 @@ void main() {
           greaterThan(early.breakdown.founderReadiness));
     });
 
+    test('customer yes-count raises readiness and confidence evidence', () {
+      final withoutValidation = ViabilityEngine.evaluate(_idea());
+      final withValidation = ViabilityEngine.evaluate(
+        _idea().copyWith(customerValidationYesCount: 5),
+      );
+
+      expect(withValidation.breakdown.founderReadiness,
+          greaterThan(withoutValidation.breakdown.founderReadiness));
+      expect(withValidation.factors.last.reason, contains('5 people said yes'));
+      expect(withValidation.factors.last.evidence,
+          greaterThan(withoutValidation.factors.last.evidence));
+    });
+
     test('competitors and recommendations come from bundled snapshots', () {
       final result = ViabilityEngine.evaluate(_idea());
 

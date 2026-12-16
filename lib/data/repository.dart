@@ -439,6 +439,17 @@ class AppRepository {
 
   Future<EvaluationEntity?> evaluation(int id) => _db.evaluationById(id);
 
+  Future<void> updateEvaluation(
+    UserEntity user,
+    EvaluationEntity evaluation,
+  ) async {
+    if (evaluation.userId != user.id) {
+      throw StateError('Evaluation does not belong to the current user.');
+    }
+    await _db.updateEvaluation(evaluation, user.id);
+    await refresh();
+  }
+
   /// Restores a deleted evaluation for its owner. Used by swipe-to-delete undo
   /// so the write goes through the repository instead of touching the database
   /// directly from the UI.
