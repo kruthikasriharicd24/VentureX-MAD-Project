@@ -9,11 +9,13 @@ import 'package:venturex/core/validator.dart';
 import 'package:venturex/data/cloud_models.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/data/repository.dart';
+import 'package:venturex/data/backend.dart';
 import 'package:venturex/data/seed.dart';
 import 'package:venturex/logic/aspects.dart';
 import 'package:venturex/logic/sentiment.dart';
 import 'package:venturex/logic/trends.dart';
 import 'package:venturex/logic/types.dart';
+import 'package:venturex/logic/viability.dart';
 import 'package:venturex/logic/viability_v2.dart';
 
 /// Result of a sign-in, registration or recovery action.
@@ -40,12 +42,15 @@ class AppState extends ChangeNotifier {
     this.repository, {
     SettingsStore? settings,
     SupabaseService? supabase,
+    Backend? backend,
   })  : _settings = settings,
-        _supabase = supabase;
+        _supabase = supabase,
+        _backend = backend;
 
   final AppRepository repository;
   final SettingsStore? _settings;
   final SupabaseService? _supabase;
+  final Backend? _backend;
 
   bool initialized = false;
   String? initializationError;
@@ -66,6 +71,9 @@ class AppState extends ChangeNotifier {
   List<CompanyEntity>? _cachedCompanies;
   List<ReviewEntity>? _cachedReviews;
   List<EvaluationEntity>? _cachedEvaluations;
+  List<EvaluationEntity> _cloudEvaluations = const [];
+  List<CompanyEntity> _evaluationCompanies = const [];
+  List<ReviewEntity> _evaluationReviews = const [];
 
   Future<void>? _initializing;
 
@@ -143,6 +151,7 @@ class AppState extends ChangeNotifier {
       final event = state.event;
       if (event == AuthChangeEvent.signedOut) {
         user = null;
+        _cloudEvaluations = const [];
         accountCreatedAt = null;
         profileUpdatedAt = null;
         passwordRecovery = false;
@@ -193,6 +202,8 @@ class AppState extends ChangeNotifier {
     }
     cloudProfile = profile;
     user = _fromAuthUser(authUser, profile);
+    await repository.cacheCloudUser(user!);
+    await _syncCloudEvaluations();
     accountCreatedAt =
         profile?.createdAt ?? DateTime.tryParse(authUser.createdAt);
     profileUpdatedAt = profile?.updatedAt;
@@ -233,12 +244,43 @@ class AppState extends ChangeNotifier {
 
   // ---------- reads ----------
 
+  Future<void> _syncCloudEvaluations() async {
+    final backend = _backend;
+    if (backend == null || !backend.isCloud || !isCloudSignedIn) {
+      _cloudEvaluations = const [];
+      notifyListeners();
+      return;
+    }
+    try {
+      final current = user;
+      if (current == null) return;
+      final remoteItems = await backend.evaluations();
+      final cachedItems = <EvaluationEntity>[];
+      for (final item in remoteItems) {
+        cachedItems.add(
+          await repository.cacheCloudEvaluation(current, item),
+        );
+      }
+      await repository.refresh();
+      _cloudEvaluations = cachedItems;
+      notifyListeners();
+    } catch (_) {
+      _cloudEvaluations = repository.evaluationsListenable.value;
+      notifyListeners();
+    }
+  }
+
   List<CompanyEntity> get companies => repository.companies.value;
 
   List<ReviewEntity> get reviews => repository.reviews.value;
 
-  List<EvaluationEntity> get evaluations =>
-      repository.evaluationsListenable.value;
+  List<CompanyEntity> get evaluationCompanies => _evaluationCompanies;
+
+  List<ReviewEntity> get evaluationReviews => _evaluationReviews;
+
+  List<EvaluationEntity> get evaluations => isCloudSignedIn
+      ? _cloudEvaluations
+      : repository.evaluationsListenable.value;
 
   EvaluationEntity? evaluation(int id) {
     for (final item in evaluations) {
@@ -708,14 +750,91 @@ class AppState extends ChangeNotifier {
       budget: budget,
       teamSize: teamSize,
     );
-    final result = ViabilityV2.evaluate(input, companies, reviews);
-    return repository.saveEvaluation(current, input, result);
+    final backend = _backend;
+    var scoringCompanies = const <CompanyEntity>[];
+    var scoringReviews = const <ReviewEntity>[];
+    if (backend != null && backend.isCloud && isCloudSignedIn) {
+      final evidence = await backend.evaluationEvidence();
+      final publishedIdeas =
+          evidence.ideas.where((idea) => !idea.isSynthetic).toList();
+      scoringCompanies = [
+        for (var index = 0; index < publishedIdeas.length; index++)
+          CompanyEntity(
+            id: index + 1,
+            name: publishedIdeas[index].title,
+            normalizedName: publishedIdeas[index].title.trim().toLowerCase(),
+            category: ViabilityEngine.normalizeCategory(
+              publishedIdeas[index].category,
+            ),
+            description: [
+              publishedIdeas[index].tagline,
+              publishedIdeas[index].description,
+              publishedIdeas[index].problem,
+              publishedIdeas[index].solution,
+              publishedIdeas[index].targetAudience,
+            ].where((part) => part.trim().isNotEmpty).join(' '),
+            website: '',
+            createdAt: publishedIdeas[index].publishedAt.millisecondsSinceEpoch,
+          ),
+      ];
+      final companyIds = {
+        for (var index = 0; index < publishedIdeas.length; index++)
+          publishedIdeas[index].id: index + 1,
+      };
+      scoringReviews = [
+        for (var index = 0; index < evidence.reviews.length; index++)
+          if (!evidence.reviews[index].isSynthetic &&
+              companyIds.containsKey(evidence.reviews[index].ideaId))
+            ReviewEntity(
+              id: index + 1,
+              companyId: companyIds[evidence.reviews[index].ideaId]!,
+              userId: 0,
+              rating: evidence.reviews[index].rating,
+              title: evidence.reviews[index].title,
+              text: evidence.reviews[index].body,
+              aspects: '',
+              sentimentScore: evidence.reviews[index].sentiment,
+              createdAt:
+                  evidence.reviews[index].createdAt.millisecondsSinceEpoch,
+              updatedAt:
+                  evidence.reviews[index].createdAt.millisecondsSinceEpoch,
+            ),
+      ];
+    }
+    _evaluationCompanies = scoringCompanies;
+    _evaluationReviews = scoringReviews;
+    final result = ViabilityV2.evaluate(
+      input,
+      scoringCompanies,
+      scoringReviews,
+    );
+    final id = await repository.saveEvaluation(current, input, result);
+    if (backend != null && backend.isCloud && isCloudSignedIn) {
+      final cloudId =
+          await backend.saveEvaluation(input: input, result: result);
+      await repository.attachCloudEvaluationId(current, id, cloudId);
+      await _syncCloudEvaluations();
+    }
+    notifyListeners();
+    return id;
   }
 
   Future<void> deleteEvaluation(int id) async {
     final current = user;
     if (current == null) return;
+    EvaluationEntity? cloudItem;
+    for (final item in _cloudEvaluations) {
+      if (item.id == id) {
+        cloudItem = item;
+        break;
+      }
+    }
+    final backend = _backend;
+    if (backend != null && backend.isCloud && cloudItem?.cloudId != null) {
+      await backend.deleteEvaluation(cloudItem!.cloudId!);
+    }
     await repository.deleteEvaluation(current, id);
+    await _syncCloudEvaluations();
     notifyListeners();
   }
 
@@ -723,6 +842,19 @@ class AppState extends ChangeNotifier {
     final current = user;
     if (current == null) return;
     await repository.restoreEvaluation(current, item);
+    final backend = _backend;
+    if (backend != null &&
+        backend.isCloud &&
+        isCloudSignedIn &&
+        item.cloudId != null) {
+      final restoredCloudId = await backend.restoreEvaluation(item);
+      await repository.attachCloudEvaluationId(
+        current,
+        item.id,
+        restoredCloudId,
+      );
+    }
+    await _syncCloudEvaluations();
     notifyListeners();
   }
 }

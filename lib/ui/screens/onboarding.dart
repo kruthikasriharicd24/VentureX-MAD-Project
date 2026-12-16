@@ -26,7 +26,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       subtitle:
           'Turn scattered founder interviews into one clear, evidence-backed view of an idea.',
       icon: Icons.travel_explore_outlined,
-      points: ['Share ideas with the community', 'Explain every signal', 'Keep your evidence'],
+      points: [
+        'Share ideas with the community',
+        'Explain every signal',
+        'Keep your evidence'
+      ],
     ),
     _Page(
       eyebrow: 'A method you can trust',
@@ -34,7 +38,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       subtitle:
           'VentureX weighs demand, pain and differentiation so ideas can be compared fairly.',
       icon: Icons.analytics_outlined,
-      points: ['Weighted scoring', 'Aspect-level sentiment', 'Side-by-side comparison'],
+      points: [
+        'Consistent scoring',
+        'Common feedback themes',
+        'Side-by-side comparison'
+      ],
     ),
     _Page(
       eyebrow: 'From evidence to action',
@@ -42,7 +50,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       subtitle:
           'Export a readable report and revisit the evidence behind every recommendation.',
       icon: Icons.description_outlined,
-      points: ['Go / tweak / no-go verdict', 'Shareable PDF report', 'Owner-scoped access'],
+      points: [
+        'Go / tweak / no-go verdict',
+        'Shareable PDF report',
+        'Owner-scoped access'
+      ],
     ),
   ];
 
@@ -73,7 +85,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final settings = Provider.of<SettingsStore?>(context, listen: false);
     await settings?.completeOnboarding();
     if (!mounted) return;
-    final signedIn = Provider.of<AppState?>(context, listen: false)?.isSignedIn ?? false;
+    final signedIn =
+        Provider.of<AppState?>(context, listen: false)?.isSignedIn ?? false;
     GoRouter.maybeOf(context)?.go(signedIn ? VxRoutes.home : VxRoutes.login);
   }
 
@@ -131,7 +144,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               const SizedBox(width: VxSpacing.sm),
                               Text(
                                 ' ${_page + 1} / ${_pages.length}',
-                                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelLarge
+                                    ?.copyWith(
                                       color: VxTokens.onBrand(context)
                                           .withValues(alpha: 0.85),
                                     ),
@@ -158,7 +174,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   color: VxTokens.primary(context),
                                 ),
                                 const SizedBox(width: VxSpacing.sm),
-                                Expanded(child: Text(point, style: VxType.body(context))),
+                                Expanded(
+                                    child: Text(point,
+                                        style: VxType.body(context))),
                               ],
                             ),
                           ),
@@ -175,9 +193,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ),
                         const Spacer(),
                         VxPrimaryButton(
-                          label: _page == _pages.length - 1 ? 'Get started' : 'Continue',
+                          label: _page == _pages.length - 1
+                              ? 'Get started'
+                              : 'Continue',
                           onPressed: _next,
-                          icon: _page == _pages.length - 1 ? Icons.rocket_launch : Icons.arrow_forward,
+                          icon: _page == _pages.length - 1
+                              ? Icons.rocket_launch
+                              : Icons.arrow_forward,
                           expand: false,
                         ),
                       ],

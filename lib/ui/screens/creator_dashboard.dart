@@ -30,6 +30,7 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
       if (mounted) setState(() => _checkingOwner = false);
       final state = context.read<DiscoveryState>();
       await state.load();
+      await state.loadOwnedIdeas();
       if (_ownerId != null && _ownerId!.isNotEmpty) {
         await state.loadAnalytics(_ownerId!);
       }
@@ -95,13 +96,19 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
       );
     }
     final state = context.watch<DiscoveryState>();
-    final owned =
-        state.ideas.where((idea) => idea.ownerId == _ownerId).toList();
+    final owned = state.ownedIdeas
+        .where((idea) =>
+            idea.ownerId == _ownerId && idea.status == 'published')
+        .toList();
+    final drafts = state.ownedIdeas
+        .where((idea) => idea.ownerId == _ownerId && idea.status == 'draft')
+        .toList();
     final analytics = state.analytics;
 
     return VxRefreshable(
       onRefresh: () async {
         await state.load();
+        await state.loadOwnedIdeas();
         if (_ownerId != null && _ownerId!.isNotEmpty) {
           await state.loadAnalytics(_ownerId!);
         }
@@ -206,6 +213,64 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
                     },
                   ),
                   const SizedBox(height: VxTokens.spaceLg),
+                  if (drafts.isNotEmpty) ...[
+                    VxSectionHeader(
+                      title: 'Drafts',
+                      subtitle: 'Saved ideas ready to continue or publish',
+                      icon: Icons.drafts_outlined,
+                    ),
+                    const SizedBox(height: VxTokens.spaceSm),
+                    ...drafts.map(
+                      (idea) => Padding(
+                        padding:
+                            const EdgeInsets.only(bottom: VxTokens.spaceSm),
+                        child: VxTonalCard(
+                          child: Row(
+                            children: [
+                              const CircleAvatar(
+                                child: Icon(Icons.edit_note_outlined),
+                              ),
+                              const SizedBox(width: VxTokens.spaceSm),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      idea.title.isEmpty
+                                          ? 'Untitled draft'
+                                          : idea.title,
+                                      style:
+                                          Theme.of(context).textTheme.titleSmall,
+                                    ),
+                                    Text(
+                                      idea.category,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Edit draft',
+                                icon: const Icon(Icons.edit_outlined),
+                                onPressed: () => context
+                                    .go('/publish/${Uri.encodeComponent(idea.id)}'),
+                              ),
+                              IconButton(
+                                tooltip: 'Delete draft',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: state.busy
+                                    ? null
+                                    : () =>
+                                        _confirmDelete(context, state, idea),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   VxSectionHeader(
                     title: 'Published ideas',
                     subtitle: 'Your work, with the feedback it has earned',
@@ -265,6 +330,12 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
                                     ),
                                   ],
                                 ),
+                              ),
+                              IconButton(
+                                tooltip: 'Edit idea',
+                                icon: const Icon(Icons.edit_outlined),
+                                onPressed: () => context.go(
+                                    '/publish/${Uri.encodeComponent(idea.id)}'),
                               ),
                               IconButton(
                                 tooltip: 'View idea',

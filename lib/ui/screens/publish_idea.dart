@@ -9,6 +9,7 @@ import 'package:venturex/core/config.dart';
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/core/validator.dart';
+import 'package:venturex/data/cloud_models.dart';
 import 'package:venturex/data/backend.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/discovery_state.dart';
@@ -16,7 +17,8 @@ import 'package:venturex/state/discovery_state.dart';
 /// Multi-step publishing flow for founders. Every field maps to a real column
 /// in `startup_ideas`; nothing is a decorative placeholder.
 class PublishIdeaScreen extends StatefulWidget {
-  const PublishIdeaScreen({super.key});
+  const PublishIdeaScreen({super.key, this.ideaId});
+  final String? ideaId;
 
   @override
   State<PublishIdeaScreen> createState() => _PublishIdeaScreenState();
@@ -41,6 +43,7 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
   String? _imageUrl;
   bool _uploading = false;
   bool _locationHydrated = false;
+  bool _editingHydrated = false;
 
   static const String _pickImageLabel = 'Choose image';
 
@@ -57,6 +60,38 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_editingHydrated && widget.ideaId != null) {
+      _editingHydrated = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final state = context.read<DiscoveryState>();
+        await state.loadOwnedIdeas();
+        StartupIdea? idea;
+        for (final item in state.ownedIdeas) {
+          if (item.id == widget.ideaId) {
+            idea = item;
+            break;
+          }
+        }
+        if (idea == null || !mounted) return;
+        final hydrated = idea;
+        setState(() {
+          _title.text = hydrated.title;
+          _tagline.text = hydrated.tagline;
+          _description.text = hydrated.description;
+          _category = hydrated.category;
+          _problem.text = hydrated.problem;
+          _solution.text = hydrated.solution;
+          _audience.text = hydrated.targetAudience;
+          _features
+            ..clear()
+            ..addAll(hydrated.features);
+          _country.text = hydrated.country;
+          _state.text = hydrated.stateRegion;
+          _city.text = hydrated.city;
+          _imageUrl = hydrated.imageUrl;
+        });
+      });
+    }
     if (_locationHydrated) return;
     _locationHydrated = true;
     final profile = context.read<AppState>().cloudProfile;
@@ -148,6 +183,38 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
     return null;
   }
 
+  Future<void> _saveDraft(DiscoveryState state) async {
+    if (_title.text.trim().isEmpty) {
+      setState(() => _error = 'Add an idea name before saving a draft.');
+      return;
+    }
+    final saved = await state.saveIdea(
+      ideaId: widget.ideaId,
+      title: _title.text.trim(),
+      tagline: _tagline.text.trim(),
+      description: _description.text.trim(),
+      category: _category,
+      problem: _problem.text.trim(),
+      solution: _solution.text.trim(),
+      targetAudience: _audience.text.trim(),
+      features: List.unmodifiable(_features),
+      imageUrl: _imageUrl,
+      country: _country.text.trim(),
+      stateRegion: _state.text.trim(),
+      city: _city.text.trim(),
+      published: false,
+    );
+    if (!mounted) return;
+    setState(() => _error =
+        saved ? null : (state.error ?? 'Could not save this draft.'));
+    if (saved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Draft saved.')),
+      );
+      context.go(VxRoutes.creator);
+    }
+  }
+
   Future<void> _next(DiscoveryState state) async {
     final error = _validateStep();
     if (error != null) {
@@ -161,7 +228,8 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
       });
       return;
     }
-    final created = await state.publish(
+    final created = await state.saveIdea(
+      ideaId: widget.ideaId,
       title: _title.text.trim(),
       tagline: _tagline.text.trim(),
       description: _description.text.trim(),
@@ -174,6 +242,7 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
       country: _country.text.trim(),
       stateRegion: _state.text.trim(),
       city: _city.text.trim(),
+      published: true,
     );
     if (!mounted) return;
     if (!created) {
@@ -471,6 +540,14 @@ class _PublishIdeaScreenState extends State<PublishIdeaScreen> {
                               ),
                             if (_step > 0)
                               const SizedBox(width: VxTokens.spaceSm),
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed:
+                                    state.busy ? null : () => _saveDraft(state),
+                                child: const Text('Save draft'),
+                              ),
+                            ),
+                            const SizedBox(width: VxTokens.spaceSm),
                             Expanded(
                               flex: 2,
                               child: VxPrimaryButton(

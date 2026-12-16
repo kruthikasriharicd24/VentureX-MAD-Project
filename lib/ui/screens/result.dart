@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -7,10 +9,11 @@ import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/pdf_report.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/data/models.dart';
+import 'package:venturex/logic/area_analysis.dart';
 import 'package:venturex/logic/aspects.dart';
 import 'package:venturex/logic/report.dart';
-import 'package:venturex/logic/viability.dart';
 import 'package:venturex/state/app_state.dart';
+import 'package:venturex/state/discovery_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
 
 Future<void> _share(BuildContext context, EvaluationEntity entity) async {
@@ -36,6 +39,87 @@ Future<void> _share(BuildContext context, EvaluationEntity entity) async {
   }
 }
 
+void _goBack(BuildContext context) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go(VxRoutes.history);
+  }
+}
+
+class _ScoreNarrative {
+  static const _market = 'Market demand';
+  static const _problem = 'Problem match';
+  static const _standOut = 'Room to stand out';
+  static const _readiness = 'Build readiness';
+
+  static List<(String, double)> scores(EvaluationEntity entity) => [
+        (_market, entity.marketDemand),
+        (_problem, entity.painPointGap),
+        (_standOut, 100 - entity.competitionSaturation),
+        (_readiness, entity.feasibility),
+      ];
+
+  static String verdict(EvaluationEntity entity) {
+    final ordered = scores(entity)..sort((a, b) => a.$2.compareTo(b.$2));
+    final lowest = ordered.first;
+    final strongest = ordered.last;
+    return switch (entity.verdict) {
+      'Go' =>
+        'Your strongest area is ${strongest.$1} (${strongest.$2.toInt()}/100). Test the idea with a small group of customers.',
+      'Tweak' =>
+        'Start by improving ${lowest.$1} (${lowest.$2.toInt()}/100); it has the most room to improve.',
+      _ =>
+        'Before investing, work on ${lowest.$1} (${lowest.$2.toInt()}/100), your lowest-scoring area.',
+    };
+  }
+
+  static String explanation(EvaluationEntity entity, String label) {
+    switch (label) {
+      case _market:
+        return entity.categoryReviewCount < 0
+            ? 'This older report does not include the review count.'
+            : entity.categoryReviewCount == 0
+                ? 'There were no published reviews in this category to help judge interest.'
+                : 'Based on feedback from ${entity.categoryReviewCount} published reviews in this category.';
+      case _problem:
+        return entity.negativeReviewCount < 0
+            ? 'This older report does not include the review count.'
+            : entity.negativeReviewCount == 0
+                ? 'There were no published complaints to compare with the problem you described.'
+                : 'We compared your problem with feedback from ${entity.negativeReviewCount} published reviews.';
+      case _standOut:
+        return ReportFormatter.competitors(entity).isEmpty
+            ? 'There were no similar published ideas to compare with yours.'
+            : 'Compared your idea with similar published ideas. A higher score means fewer close matches in our records.';
+      default:
+        return 'Based on the budget, team size, people you want to serve, and how you plan to earn money.';
+    }
+  }
+}
+
+Widget _explainedScore(
+  BuildContext context,
+  EvaluationEntity entity, {
+  required String label,
+  required double value,
+  required Color color,
+}) =>
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        VxScoreBar(label: label, value: value, color: color),
+        const SizedBox(height: VxSpacing.xs),
+        Text(
+          _ScoreNarrative.explanation(entity, label),
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(color: VxColors.muted),
+        ),
+      ],
+    );
+
 class ResultScreen extends StatelessWidget {
   const ResultScreen({super.key, required this.evaluationId});
 
@@ -47,14 +131,27 @@ class ResultScreen extends StatelessWidget {
     final entity = app.evaluation(evaluationId);
     if (entity == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Result')),
-        body: const ErrorState(message: 'This evaluation is no longer available.'),
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => _goBack(context),
+          ),
+          title: const Text('Result'),
+        ),
+        body: const ErrorState(
+            message: 'This evaluation is no longer available.'),
       );
     }
     final color = VxColors.verdictColor(entity.verdict);
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => _goBack(context),
+        ),
         title: const Text('Your verdict'),
         actions: [
           IconButton(
@@ -81,11 +178,7 @@ class ResultScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: VxSpacing.md),
                 Text(
-                  entity.verdict == 'Go'
-                      ? 'Strong signal. Build a focused pilot.'
-                      : entity.verdict == 'Tweak'
-                          ? 'Promising, but sharpen the positioning.'
-                          : 'Rethink the wedge before building.',
+                  _ScoreNarrative.verdict(entity),
                   textAlign: TextAlign.center,
                   style: Theme.of(context)
                       .textTheme
@@ -109,15 +202,15 @@ class ResultScreen extends StatelessWidget {
                   child: VxRadarChart(
                     labels: const [
                       'Demand',
-                      'Gap',
-                      'Competition',
-                      'Feasibility',
+                      'Problem',
+                      'Stand out',
+                      'Build',
                     ],
                     series: [
                       [
                         entity.marketDemand,
                         entity.painPointGap,
-                        entity.competitionSaturation,
+                        100 - entity.competitionSaturation,
                         entity.feasibility,
                       ],
                     ],
@@ -127,28 +220,30 @@ class ResultScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: VxSpacing.md),
-                VxScoreBar(
+                _explainedScore(context, entity,
                     label: 'Market demand',
                     value: entity.marketDemand,
                     color: VxColors.primary),
                 const SizedBox(height: VxSpacing.md),
-                VxScoreBar(
-                    label: 'Pain-point gap',
+                _explainedScore(context, entity,
+                    label: 'Problem match',
                     value: entity.painPointGap,
                     color: VxColors.secondary),
                 const SizedBox(height: VxSpacing.md),
-                VxScoreBar(
-                    label: 'Competition saturation',
-                    value: entity.competitionSaturation,
+                _explainedScore(context, entity,
+                    label: 'Room to stand out',
+                    value: 100 - entity.competitionSaturation,
                     color: VxColors.negativeBright),
                 const SizedBox(height: VxSpacing.md),
-                VxScoreBar(
-                    label: 'Feasibility',
+                _explainedScore(context, entity,
+                    label: 'Build readiness',
                     value: entity.feasibility,
                     color: VxColors.tertiary),
               ],
             ),
           ),
+          const SizedBox(height: VxSpacing.md),
+          _IdeaRegionRecommendation(evaluation: entity),
           const SizedBox(height: VxSpacing.md),
           _ConfidenceCard(entity: entity),
           const SizedBox(height: VxSpacing.md),
@@ -161,7 +256,8 @@ class ResultScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 VxSectionHeader(
-                    title: 'Recommendations', subtitle: 'Based on stored evidence'),
+                    title: 'Recommendations',
+                    subtitle: 'Based on stored evidence'),
                 const SizedBox(height: VxSpacing.sm),
                 ...entity.recommendations
                     .split('\n')
@@ -177,7 +273,8 @@ class ResultScreen extends StatelessWidget {
                               width: 7,
                               height: 7,
                               decoration: const BoxDecoration(
-                                  color: VxColors.primary, shape: BoxShape.circle),
+                                  color: VxColors.primary,
+                                  shape: BoxShape.circle),
                             ),
                             const SizedBox(width: VxSpacing.sm),
                             Expanded(
@@ -196,31 +293,13 @@ class ResultScreen extends StatelessWidget {
           const SizedBox(height: VxSpacing.md),
           _PainPointCard(entity: entity),
           const SizedBox(height: VxSpacing.md),
-          VxTonalCard(
-            color: VxColors.brandSoft,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.functions, size: 18, color: VxColors.primary),
-                    const SizedBox(width: VxSpacing.sm),
-                    Text('The formula',
-                        style: Theme.of(context).textTheme.titleSmall),
-                  ],
-                ),
-                const SizedBox(height: VxSpacing.sm),
-                Text(ViabilityEngine.formula,
-                    style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-          ),
           const SizedBox(height: VxSpacing.lg),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => context.go(VxRoutes.ideaDetail(evaluationId)),
+                  onPressed: () =>
+                      context.push(VxRoutes.ideaDetail(evaluationId)),
                   icon: const Icon(Icons.description_outlined, size: 17),
                   label: const Text('Full details'),
                   style: OutlinedButton.styleFrom(
@@ -244,6 +323,131 @@ class ResultScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: VxSpacing.lg),
+          OutlinedButton.icon(
+            onPressed: () => context.push(
+              '${VxRoutes.areas}?evaluationId=$evaluationId',
+            ),
+            icon: const Icon(Icons.location_city_outlined),
+            label: const Text('View city recommendations'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              foregroundColor: VxColors.primary,
+            ),
+          ),
+          const SizedBox(height: VxSpacing.lg),
+        ],
+      ),
+    );
+  }
+}
+
+class _IdeaRegionRecommendation extends StatefulWidget {
+  const _IdeaRegionRecommendation({required this.evaluation});
+
+  final EvaluationEntity evaluation;
+
+  @override
+  State<_IdeaRegionRecommendation> createState() =>
+      _IdeaRegionRecommendationState();
+}
+
+class _IdeaRegionRecommendationState extends State<_IdeaRegionRecommendation> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final discovery = context.read<DiscoveryState>();
+      if (discovery.areaIdeas.isEmpty && !discovery.areaLoading) {
+        unawaited(discovery.loadAreaEvidence());
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final discovery = context.watch<DiscoveryState>();
+    final regions = AreaIdeaAnalyzer.compareIndiaCities(
+      widget.evaluation,
+      discovery.areaIdeas,
+    ).where((signal) => signal.score != null).take(3).toList();
+
+    return VxTonalCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const VxSectionHeader(
+            title: 'Where your idea may fit best',
+            subtitle:
+                'Suggested automatically from published ideas and reviews',
+            icon: Icons.location_on_outlined,
+          ),
+          const SizedBox(height: VxSpacing.sm),
+          if (discovery.areaLoading && discovery.areaIdeas.isEmpty)
+            const LinearProgressIndicator()
+          else if (discovery.areaError != null && discovery.areaIdeas.isEmpty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Could not load location data: ${discovery.areaError}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                TextButton.icon(
+                  onPressed: () => unawaited(discovery.loadAreaEvidence()),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Try again'),
+                ),
+              ],
+            )
+          else if (regions.isEmpty)
+            Text(
+              'There is not enough published city feedback in this category to suggest a region yet. You do not need to enter a location.',
+              style: Theme.of(context).textTheme.bodySmall,
+            )
+          else ...[
+            Text(
+              'These are the strongest matches in the available records, not a guarantee of success.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: VxSpacing.sm),
+            for (var index = 0; index < regions.length; index++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: VxSpacing.xs),
+                child: Row(
+                  children: [
+                    Icon(
+                      index == 0 ? Icons.place : Icons.location_city_outlined,
+                      size: 18,
+                      color: VxTokens.primary(context),
+                    ),
+                    const SizedBox(width: VxSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            regions[index].label,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          Text(
+                            '${regions[index].ideaCount} published ideas · ${regions[index].reviewCount} reviews',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      '${regions[index].score!.round()}/100',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color: VxTokens.primary(context),
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ],
       ),
     );
@@ -264,10 +468,9 @@ class _CompetitorCard extends StatelessWidget {
         children: [
           VxSectionHeader(
               title: 'Closest competitors',
-              subtitle: 'TF-IDF + BM25, with matched terms'),
+              subtitle: 'Published startups with similar idea descriptions'),
           const SizedBox(height: VxSpacing.sm),
-          if (competitors.isEmpty)
-            const Text('No comparable companies found.'),
+          if (competitors.isEmpty) const Text('No comparable companies found.'),
           ...competitors.asMap().entries.map(
                 (entry) => Padding(
                   padding: const EdgeInsets.only(bottom: VxSpacing.sm),
@@ -282,9 +485,7 @@ class _CompetitorCard extends StatelessWidget {
                             Text(entry.value.name,
                                 style: Theme.of(context).textTheme.titleSmall),
                             Text(
-                              entry.value.why.isEmpty
-                                  ? entry.value.category
-                                  : '${entry.value.category} · ${entry.value.why}',
+                              entry.value.category,
                               style: Theme.of(context)
                                   .textTheme
                                   .labelSmall
@@ -293,14 +494,12 @@ class _CompetitorCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Text('${(entry.value.similarity * 100).toInt()}%',
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelMedium
-                              ?.copyWith(
-                                color: VxColors.primary,
-                                fontWeight: FontWeight.w800,
-                              )),
+                      Text('Similar',
+                          style:
+                              Theme.of(context).textTheme.labelMedium?.copyWith(
+                                    color: VxColors.primary,
+                                    fontWeight: FontWeight.w800,
+                                  )),
                     ],
                   ),
                 ),
@@ -324,10 +523,11 @@ class _PainPointCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           VxSectionHeader(
-              title: 'Unmet pain points',
-              subtitle: 'Negative aspects in the same category'),
+              title: 'Common complaints',
+              subtitle: 'From published reviews in this category'),
           const SizedBox(height: VxSpacing.sm),
-          if (points.isEmpty) const Text('No negative aspects detected.'),
+          if (points.isEmpty)
+            const Text('No verified reviewer feedback in this category yet.'),
           ...points.asMap().entries.map(
                 (entry) => Padding(
                   padding: const EdgeInsets.only(bottom: VxSpacing.sm),
@@ -342,8 +542,7 @@ class _PainPointCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${entry.value.mentions} mentions · '
-                        '${(entry.value.share * 100).toInt()}%',
+                        '${entry.value.mentions} mentions',
                         style: Theme.of(context)
                             .textTheme
                             .labelSmall
@@ -366,9 +565,7 @@ class _ConfidenceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = (entity.confidenceHigh - entity.confidenceLow).round();
     return VxTonalCard(
-      color: VxColors.brandSoft,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -376,22 +573,13 @@ class _ConfidenceCard extends StatelessWidget {
             children: [
               const Icon(Icons.gps_fixed, size: 18, color: VxColors.primary),
               const SizedBox(width: VxSpacing.sm),
-              Text('Confidence & stability',
+              Text('Score range',
                   style: Theme.of(context).textTheme.titleSmall),
-              const Spacer(),
-              VxSentimentPill(
-                  label: entity.stability,
-                  score: entity.stability == 'High'
-                      ? 0.8
-                      : entity.stability == 'Medium'
-                          ? 0.3
-                          : -0.4),
             ],
           ),
           const SizedBox(height: VxSpacing.sm),
           Text(
-            '${entity.confidenceLow.round()}–${entity.confidenceHigh.round()} / 100 '
-            '(±$width spread from 1,000 deterministic resamples)',
+            'The estimate is ${entity.confidenceLow.round()}–${entity.confidenceHigh.round()} / 100 based on the information available. It is a guide, not a chance of success.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
@@ -414,10 +602,11 @@ class _ThemeCard extends StatelessWidget {
         children: [
           VxSectionHeader(
             title: 'What reviewers keep repeating',
-            subtitle: 'Deterministic k-means over negative sentences',
+            subtitle: 'Patterns in published feedback for this category',
           ),
           const SizedBox(height: VxSpacing.sm),
-          if (themes.isEmpty) const Text('No negative themes detected.'),
+          if (themes.isEmpty)
+            const Text('No verified reviewer feedback in this category yet.'),
           ...themes.map(
             (theme) => Padding(
               padding: const EdgeInsets.only(bottom: VxSpacing.sm),
@@ -437,7 +626,7 @@ class _ThemeCard extends StatelessWidget {
                           child: Text(theme.label,
                               style: Theme.of(context).textTheme.titleSmall),
                         ),
-                        Text('${(theme.share * 100).toInt()}%',
+                        Text('${theme.mentions} mentions',
                             style: Theme.of(context).textTheme.labelMedium),
                       ],
                     ),
@@ -470,11 +659,12 @@ class _SensitivityCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           VxSectionHeader(
-            title: 'What moves the score',
-            subtitle: 'Sensitivity analysis on your inputs',
+            title: 'What could improve the score',
+            subtitle: 'Estimated effect of changing one detail at a time',
           ),
           const SizedBox(height: VxSpacing.sm),
-          if (factors.isEmpty) const Text('No sensitivity data on this older report.'),
+          if (factors.isEmpty)
+            const Text('No input comparison is available for this report.'),
           ...factors.map(
             (factor) => Padding(
               padding: const EdgeInsets.only(bottom: VxSpacing.sm),
@@ -495,7 +685,7 @@ class _SensitivityCard extends StatelessWidget {
                   ),
                   const SizedBox(width: VxSpacing.sm),
                   Text(
-                    '${factor.delta >= 0 ? '+' : ''}${factor.delta.toInt()}',
+                    '${factor.delta >= 0 ? '+' : ''}${factor.delta.toInt()} pts',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           color: factor.delta >= 0
                               ? VxColors.positive
@@ -525,12 +715,25 @@ class IdeaDetailScreen extends StatelessWidget {
     final entity = app.evaluation(evaluationId);
     if (entity == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Idea details')),
-        body: const ErrorState(message: 'This evaluation is no longer available.'),
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => _goBack(context),
+          ),
+          title: const Text('Idea details'),
+        ),
+        body: const ErrorState(
+            message: 'This evaluation is no longer available.'),
       );
     }
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => _goBack(context),
+        ),
         title: Text(entity.ideaName),
         actions: [
           IconButton(
@@ -576,29 +779,31 @@ class IdeaDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: VxSpacing.md),
+          _IdeaRegionRecommendation(evaluation: entity),
+          const SizedBox(height: VxSpacing.md),
           VxTonalCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 VxSectionHeader(title: 'Score breakdown'),
                 const SizedBox(height: VxSpacing.sm),
-                VxScoreBar(
+                _explainedScore(context, entity,
                     label: 'Market demand',
                     value: entity.marketDemand,
                     color: VxColors.primary),
                 const SizedBox(height: VxSpacing.md),
-                VxScoreBar(
-                    label: 'Pain-point gap',
+                _explainedScore(context, entity,
+                    label: 'Problem match',
                     value: entity.painPointGap,
                     color: VxColors.secondary),
                 const SizedBox(height: VxSpacing.md),
-                VxScoreBar(
-                    label: 'Competition saturation',
-                    value: entity.competitionSaturation,
+                _explainedScore(context, entity,
+                    label: 'Room to stand out',
+                    value: 100 - entity.competitionSaturation,
                     color: VxColors.negativeBright),
                 const SizedBox(height: VxSpacing.md),
-                VxScoreBar(
-                    label: 'Feasibility',
+                _explainedScore(context, entity,
+                    label: 'Build readiness',
                     value: entity.feasibility,
                     color: VxColors.tertiary),
               ],
@@ -622,16 +827,11 @@ class IdeaDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: VxSpacing.md),
-          VxTonalCard(
-            color: VxColors.brandSoft,
-            child: Text(ViabilityEngine.formula,
-                style: Theme.of(context).textTheme.bodySmall),
-          ),
           const SizedBox(height: VxSpacing.lg),
           VxGradientButton(
             label: 'View result card',
             icon: Icons.speed,
-            onPressed: () => context.go(VxRoutes.ideaResult(evaluationId)),
+            onPressed: () => context.push(VxRoutes.ideaResult(evaluationId)),
           ),
           const SizedBox(height: VxSpacing.lg),
         ],

@@ -41,7 +41,8 @@ class AppRepository {
 
   ValueListenable<List<CompanyEntity>> get companiesListenable => companies;
   ValueListenable<List<ReviewEntity>> get reviewsListenable => reviews;
-  ValueListenable<List<EvaluationEntity>> get evaluationsListenable => _evaluations;
+  ValueListenable<List<EvaluationEntity>> get evaluationsListenable =>
+      _evaluations;
   ValueListenable<int?> get sessionListenable => currentUserId;
 
   Future<void> initialize() async {
@@ -75,6 +76,12 @@ class AppRepository {
   Future<void> _signIn(int userId) async {
     currentUserId.value = userId;
     await _session.saveUserId(userId);
+    await refresh();
+  }
+
+  Future<void> cacheCloudUser(UserEntity user) async {
+    await _db.cacheAuthUser(user);
+    currentUserId.value = user.id;
     await refresh();
   }
 
@@ -142,7 +149,8 @@ class AppRepository {
 
   /// Local-only profile rename. Cloud profiles are updated through Supabase so
   /// the community row and auth metadata stay in sync.
-  Future<RepoResult<UserEntity>> updateDisplayName(int userId, String name) async {
+  Future<RepoResult<UserEntity>> updateDisplayName(
+      int userId, String name) async {
     final clean = Validator.sanitize(name);
     final error = Validator.displayName(clean);
     if (error != null) return RepoResult.fail(error);
@@ -237,7 +245,9 @@ class AppRepository {
     if (await _db.companyById(companyId) == null) {
       return RepoResult.fail('Company no longer exists');
     }
-    if (await _db.countForUserAtCompany(companyId, user.id, exceptId: reviewId) > 0) {
+    if (await _db.countForUserAtCompany(companyId, user.id,
+            exceptId: reviewId) >
+        0) {
       return RepoResult.fail('You already reviewed this company');
     }
     final existing = reviewId != 0 ? await _db.reviewById(reviewId) : null;
@@ -360,6 +370,8 @@ class AppRepository {
                 'keywords': t.keywords,
               })
           .toList()),
+      categoryReviewCount: result.categoryReviewCount,
+      negativeReviewCount: result.negativeReviewCount,
     );
     final id = await _db.transaction((tx) => tx.insert(
           'idea_evaluations',
@@ -367,6 +379,31 @@ class AppRepository {
         ));
     await refresh();
     return id;
+  }
+
+  Future<EvaluationEntity> cacheCloudEvaluation(
+    UserEntity user,
+    EvaluationEntity evaluation,
+  ) async {
+    final cloudId = evaluation.cloudId;
+    if (cloudId == null || cloudId.isEmpty) {
+      throw ArgumentError.value(cloudId, 'evaluation.cloudId');
+    }
+    await _db.cacheCloudEvaluation(evaluation.copyWith(userId: user.id));
+    final cached = await _db.evaluationByCloudId(cloudId);
+    if (cached == null) {
+      throw StateError('Cloud evaluation cache write did not persist.');
+    }
+    return cached;
+  }
+
+  Future<void> attachCloudEvaluationId(
+    UserEntity user,
+    int evaluationId,
+    String cloudId,
+  ) async {
+    await _db.attachCloudId(evaluationId, user.id, cloudId);
+    await refresh();
   }
 
   Future<EvaluationEntity?> evaluation(int id) => _db.evaluationById(id);

@@ -51,6 +51,7 @@ class EvaluationState extends ChangeNotifier {
     final value = state ?? form;
     return {
       'ideaName': Validator.companyName(value.ideaName),
+      'category': value.category.isEmpty ? 'Choose a category' : null,
       'problemStatement': Validator.problemStatement(value.problemStatement),
       'targetAudience': Validator.shortField(
         value.targetAudience,
@@ -71,15 +72,8 @@ class EvaluationState extends ChangeNotifier {
 
   bool get isValid => validate().values.every((error) => error == null);
 
-  String? visibleError(String field) => touched.contains(field) ? errors[field] : null;
-
-  void loadDemoIdea() {
-    form = IdeaFormState.demo;
-    touched.clear();
-    errors = validate(form);
-    submitError = null;
-    notifyListeners();
-  }
+  String? visibleError(String field) =>
+      touched.contains(field) ? errors[field] : null;
 
   void reset() {
     form = const IdeaFormState();
@@ -92,6 +86,7 @@ class EvaluationState extends ChangeNotifier {
   void revealAllErrors() {
     touched.addAll(const [
       'ideaName',
+      'category',
       'problemStatement',
       'targetAudience',
       'revenueModel',

@@ -22,6 +22,8 @@ class StartupIdea {
   final String country;
   final String stateRegion;
   final String city;
+  final String status;
+  final bool isSynthetic;
 
   const StartupIdea({
     required this.id,
@@ -44,6 +46,8 @@ class StartupIdea {
     this.country = '',
     this.stateRegion = '',
     this.city = '',
+    this.status = 'published',
+    this.isSynthetic = false,
   });
 
   StartupIdea copyWith({
@@ -73,7 +77,19 @@ class StartupIdea {
         country: country,
         stateRegion: stateRegion,
         city: city,
+        status: status,
+        isSynthetic: isSynthetic,
       );
+}
+
+class EvaluationEvidence {
+  const EvaluationEvidence({
+    required this.ideas,
+    required this.reviews,
+  });
+
+  final List<StartupIdea> ideas;
+  final List<StartupReview> reviews;
 }
 
 class StartupReview {

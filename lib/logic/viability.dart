@@ -34,7 +34,7 @@ class ViabilityEngine {
     List<ReviewEntity> reviews,
   ) {
     final categoryCompanies = companies
-        .where((c) => c.category.toLowerCase() == input.category.toLowerCase())
+        .where((c) => categoriesMatch(c.category, input.category))
         .toList();
     final categoryIds = categoryCompanies.map((c) => c.id).toSet();
     final categoryReviews =
@@ -68,7 +68,11 @@ class ViabilityEngine {
         .clamp(0.0, 100.0)
         .toDouble();
 
-    final verdict = viability >= 70 ? 'Go' : viability >= 50 ? 'Tweak' : 'Reconsider';
+    final verdict = viability >= 70
+        ? 'Go'
+        : viability >= 50
+            ? 'Tweak'
+            : 'Reconsider';
     final painPoints = topPainPoints(negativeReviews);
     final suggestions = recommendations(
       input,
@@ -162,13 +166,12 @@ class ViabilityEngine {
       grouped.putIfAbsent(review.companyId, () => []).add(review.rating);
     }
     final averageRatings = grouped.map(
-      (key, values) => MapEntry(
-          key, values.reduce((a, b) => a + b) / values.length),
+      (key, values) =>
+          MapEntry(key, values.reduce((a, b) => a + b) / values.length),
     );
 
     final matches = companies.map((company) {
-      final sameCategory =
-          company.category.toLowerCase() == input.category.toLowerCase();
+      final sameCategory = categoriesMatch(company.category, input.category);
       final raw = tfidf.similarityVectors(
           ideaVector, tfidf.vector('${company.name} ${company.description}'));
       final adjusted =
@@ -197,7 +200,8 @@ class ViabilityEngine {
   }
 
   static double feasibility(EvaluationInput input) {
-    final benchmark = budgetBenchmark[input.category] ?? 90000.0;
+    final normalizedCategory = normalizeCategory(input.category);
+    final benchmark = budgetBenchmark[normalizedCategory] ?? 90000.0;
     final budgetScore = ((input.budget / benchmark) * 70)
         .toDouble()
         .clamp(0.0, 70.0)
@@ -210,6 +214,27 @@ class ViabilityEngine {
         ? 10.0
         : 4.0;
     return (budgetScore + teamScore + planScore).clamp(0.0, 100.0).toDouble();
+  }
+
+  static bool categoriesMatch(String first, String second) =>
+      normalizeCategory(first) == normalizeCategory(second);
+
+  static String normalizeCategory(String value) {
+    final normalized = value
+        .toLowerCase()
+        .replaceAll(RegExp(r'[-_]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return switch (normalized) {
+      'edtech' || 'education' || 'education technology' => 'EdTech',
+      'fintech' || 'finance technology' => 'FinTech',
+      'food delivery' => 'Food Delivery',
+      'healthtech' || 'health technology' => 'HealthTech',
+      'e commerce' || 'ecommerce' => 'E-commerce',
+      'mobility' => 'Mobility',
+      'saas' || 'software as a service' => 'SaaS',
+      _ => value.trim(),
+    };
   }
 
   static List<PainPoint> topPainPoints(List<ReviewEntity> negativeReviews) {
@@ -225,11 +250,14 @@ class ViabilityEngine {
     final total = counts.values.fold<int>(0, (sum, value) => sum + value);
     final entries = counts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    return entries.take(3).map((entry) => PainPoint(
-          aspect: entry.key,
-          mentions: entry.value,
-          share: total == 0 ? 0.0 : entry.value / total,
-        )).toList();
+    return entries
+        .take(3)
+        .map((entry) => PainPoint(
+              aspect: entry.key,
+              mentions: entry.value,
+              share: total == 0 ? 0.0 : entry.value / total,
+            ))
+        .toList();
   }
 
   static List<String> recommendations(
@@ -242,65 +270,65 @@ class ViabilityEngine {
     List<CompetitorMatch> competitors,
   ) {
     final out = <String>[];
+    final audience = input.targetAudience.trim().isEmpty
+        ? 'people who may use your idea'
+        : input.targetAudience.trim();
     final top = painPoints.isEmpty ? null : painPoints.first;
     if (top != null) {
       final suggestion = switch (top.aspect) {
-        'price' => 'Consider a freemium or tiered pricing model.',
-        'ux' => 'Invest in onboarding and a simpler interface.',
-        'support' => 'Offer chat support with a promised reply time.',
-        'reliability' => 'Make uptime and crash-free sessions a headline promise.',
-        'delivery' => 'Promise transparent tracking and delivery windows.',
-        'trust' => 'Lead with privacy, refunds and verified reviews.',
-        _ => 'Address this complaint directly in your positioning.',
+        'price' =>
+          'Test a lower-cost plan with people who fit your target audience ($audience) before choosing your final price.',
+        'ux' =>
+          'Ask five people in $audience to try your first version and note where they get stuck.',
+        'support' =>
+          'Choose a clear way for customers to get help and tell them when you will reply.',
+        'reliability' =>
+          'Test your first version with real users and fix crashes before adding more features.',
+        'delivery' =>
+          'Show clear delivery times and send customers an update if an order is delayed.',
+        'trust' =>
+          'Explain in plain language how you protect customer data and handle refunds.',
+        _ =>
+          'Ask five people in $audience what would make this solution more useful to them.',
       };
+      out.add(suggestion);
+    } else {
       out.add(
-        'Competitors in ${input.category} are criticised for '
-        '${AspectExtractor.label(top.aspect).toLowerCase()} '
-        '(${top.mentions} negative mentions). $suggestion',
+        'Talk to five people who fit your target audience ($audience). Ask how they solve this problem today and what they would change.',
       );
     }
     if (saturation >= 65) {
       out.add(
-        'Competition is saturated (${saturation.round()}/100). Differentiate '
-        'through ${input.targetAudience.trim().isEmpty ? 'a narrow niche' : input.targetAudience} before scaling.',
+        'Several similar ideas appear in the available records. Explain what makes yours different for people in your target audience ($audience) before expanding.',
       );
     } else {
       out.add(
-        'Competition pressure is moderate (${saturation.round()}/100); '
-        'a focused launch could win share.',
+        'Test your idea with a small group of potential customers from $audience and use their feedback to choose what to build first.',
       );
     }
     if (gap < 35) {
       out.add(
-        'Your problem statement barely matches observed complaints. '
-        'Interview 5 target users before building.',
+        'Check that this is a problem people in $audience actually face. Ask five how they handle it now.',
       );
     } else {
       out.add(
-        'Your problem statement matches ${gap.round()}% of the negative '
-        'aspect signal — a promising wedge.',
+        'Your idea lines up with some complaints in the available reviews. Ask potential customers if solving this would help them.',
       );
     }
     if (feasibilityScore < 55) {
-      final benchmark = budgetBenchmark[input.category] ?? 90000.0;
       out.add(
-        'Feasibility is low: benchmark spend for ${input.category} is about '
-        '${benchmark.toInt()}. Consider a smaller pilot or a co-founder with '
-        'complementary skills.',
+        'Start with one small version that fits your current budget and team. Get feedback before investing more.',
       );
     }
     if (demand < 45) {
       out.add(
-        'Review volume in ${input.category} is thin; validate demand with a '
-        'landing-page test.',
+        'There is limited published feedback to judge demand. Speak with potential customers or test a simple sign-up page before spending more.',
       );
     }
-    if (competitors.isNotEmpty) {
+    if (competitors.isNotEmpty && competitors.first.similarity >= 0.12) {
       final closest = competitors.first;
       out.add(
-        'Closest comparable: ${closest.name} '
-        '(${(closest.similarity * 100).toInt()}% text similarity). Compare their '
-        'weak aspects before positioning.',
+        'Review ${closest.name} and decide what your idea will do differently for people in $audience.',
       );
     }
     return out.take(6).toList();

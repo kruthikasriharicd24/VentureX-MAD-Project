@@ -4,15 +4,12 @@ import 'package:provider/provider.dart';
 
 import 'package:venturex/data/database.dart';
 import 'package:venturex/data/repository.dart';
-import 'package:venturex/data/seed.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/evaluation_state.dart';
 import 'package:venturex/ui/screens/evaluate.dart';
 
 Widget _wrap() {
-  final repository = AppRepository(AppDatabase.instance)
-    ..companies.value = SeedData.previewCompanies()
-    ..reviews.value = SeedData.previewReviews();
+  final repository = AppRepository(AppDatabase.instance);
   return MultiProvider(
     providers: [
       ChangeNotifierProvider(create: (_) => AppState(repository)),
@@ -48,20 +45,29 @@ void main() {
     expect(find.text('Team size is required'), findsOneWidget);
   });
 
-  testWidgets('sample idea and price slider recompute the projection offline',
+  testWidgets('what-if projection appears after complete inputs and updates',
       (tester) async {
     await _prepare(tester);
     await tester.pumpWidget(_wrap());
 
-    await tester.tap(find.text('Load sample idea'));
+    expect(find.text('Live what-if lab'), findsNothing);
+    await tester.enterText(find.byType(TextField).at(0), 'Local tutor');
+    final category = find.byType(DropdownButtonFormField<String>).first;
+    await tester.tap(category);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('EdTech').last);
+    await tester.enterText(
+      find.byType(TextField).at(1),
+      'Students need affordable help preparing for exams.',
+    );
+    await tester.enterText(find.byType(TextField).at(2), 'College students');
+    await tester.enterText(
+        find.byType(TextField).at(3), 'Monthly subscription');
+    await tester.enterText(find.byType(TextField).at(4), '100000');
+    await tester.enterText(find.byType(TextField).at(5), '3');
     await tester.pumpAndSettle();
 
-    expect(
-        find.text('Sample benchmark loaded — the bundled idea is prefilled.'),
-        findsOneWidget);
     expect(find.text('Live what-if lab'), findsOneWidget);
-    expect(find.textContaining('Saved baseline: 63 / 100 (Tweak)'),
-        findsOneWidget);
 
     final priceSlider = find.byType(Slider).last;
     await tester.ensureVisible(priceSlider);

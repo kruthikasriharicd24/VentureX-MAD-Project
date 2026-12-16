@@ -5,13 +5,17 @@ import 'package:provider/provider.dart';
 import 'package:venturex/core/config.dart';
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
+import 'package:venturex/data/models.dart';
 import 'package:venturex/logic/area_analysis.dart';
+import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/discovery_state.dart';
 
 /// Geographic market signals derived from the published startup workspace.
 /// It compares normalized areas and never fabricates external market data.
 class AreaAnalysisScreen extends StatefulWidget {
-  const AreaAnalysisScreen({super.key});
+  const AreaAnalysisScreen({super.key, this.evaluationId});
+
+  final int? evaluationId;
 
   @override
   State<AreaAnalysisScreen> createState() => _AreaAnalysisScreenState();
@@ -29,7 +33,7 @@ class _AreaAnalysisScreenState extends State<AreaAnalysisScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final state = context.read<DiscoveryState>();
-      if (state.ideas.isEmpty) state.load();
+      if (state.areaIdeas.isEmpty) state.loadAreaEvidence();
     });
   }
 
@@ -50,7 +54,14 @@ class _AreaAnalysisScreenState extends State<AreaAnalysisScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<DiscoveryState>();
-    final analysis = AreaAnalysis.fromIdeas(state.ideas);
+    final app = context.watch<AppState>();
+    final analysis = AreaAnalysis.fromIdeas(state.areaIdeas);
+    final evaluation = widget.evaluationId == null
+        ? null
+        : app.evaluation(widget.evaluationId!);
+    final citySignals = evaluation == null
+        ? const <AreaIdeaSignal>[]
+        : AreaIdeaAnalyzer.compareIndiaCities(evaluation, state.areaIdeas);
     final all = analysis.areas;
     final countries = _values(all, (area) => area.country);
     final states = _values(
@@ -75,7 +86,7 @@ class _AreaAnalysisScreenState extends State<AreaAnalysisScreen> {
         (selectable.length < 2 ? null : selectable[1]);
 
     return VxRefreshable(
-      onRefresh: state.load,
+      onRefresh: state.loadAreaEvidence,
       child: ListView(
         padding: const EdgeInsets.all(VxTokens.spaceMd),
         children: [
@@ -88,9 +99,12 @@ class _AreaAnalysisScreenState extends State<AreaAnalysisScreen> {
                 children: [
                   VxHero(
                     eyebrow: VxConfig.workspaceLabel,
-                    title: 'Geographic market signals',
-                    subtitle:
-                        'Normalized country, state and city values from published ideas. Startups and reviews are evidence from this workspace, not external market estimates.',
+                    title: evaluation == null
+                        ? 'Compare market areas'
+                        : 'Suggested regions',
+                    subtitle: evaluation == null
+                        ? 'Compare published startup activity and reviews by location. This workspace data is not an official market-size estimate.'
+                        : 'Regions are suggested automatically from published ideas and reviews. No location details are needed from you.',
                     child: VxSentimentPill(
                       label: state.isCloud
                           ? '${all.length} AREAS'
@@ -101,185 +115,205 @@ class _AreaAnalysisScreenState extends State<AreaAnalysisScreen> {
                       color: VxTokens.onBrand(context),
                     ),
                   ),
-                  const SizedBox(height: VxTokens.spaceLg),
-                  if (!state.isCloud)
-                    VxEmptyState(
-                      title: 'Supabase is not configured',
-                      message: VxConfig.configErrorMessage,
-                      actionLabel: 'Back to discovery',
-                      onAction: () => context.go(VxRoutes.discover),
-                    )
-                  else if (state.loading && all.isEmpty)
-                    const SizedBox(
-                      height: 220,
-                      child: VxShimmer(width: double.infinity, height: 220),
-                    )
-                  else if (state.error != null && all.isEmpty)
-                    VxErrorState(
-                      message: state.error!,
-                      onRetry: state.load,
-                    )
-                  else if (all.isEmpty)
-                    const VxEmptyState(
-                      title: 'No geographic evidence yet',
-                      message:
-                          'Publish an idea with a country, state and city to start building area signals.',
-                    )
-                  else ...[
-                    VxTonalCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const VxSectionHeader(
-                            title: 'Filter areas',
-                            subtitle:
-                                'Values are normalized so capitalization and spacing do not split an area.',
-                            icon: Icons.filter_alt_outlined,
-                          ),
-                          const SizedBox(height: VxTokens.spaceSm),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final columns =
-                                  constraints.maxWidth >= 720 ? 3 : 1;
-                              final width = (constraints.maxWidth -
-                                      VxTokens.spaceSm * (columns - 1)) /
-                                  columns;
-                              return Wrap(
-                                spacing: VxTokens.spaceSm,
-                                runSpacing: VxTokens.spaceSm,
-                                children: [
-                                  SizedBox(
-                                    width: width,
-                                    child: _dropdown(
-                                      label: 'Country',
-                                      value: _country,
-                                      values: ['All', ...countries],
-                                      onChanged: (value) => setState(() {
-                                        _country = value;
-                                        _state = 'All';
-                                        _city = 'All';
-                                      }),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: width,
-                                    child: _dropdown(
-                                      label: 'State/Region',
-                                      value: _state,
-                                      values: ['All', ...states],
-                                      onChanged: (value) => setState(() {
-                                        _state = value;
-                                        _city = 'All';
-                                      }),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: width,
-                                    child: _dropdown(
-                                      label: 'City',
-                                      value: _city,
-                                      values: ['All', ...cities],
-                                      onChanged: (value) =>
-                                          setState(() => _city = value),
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
+                  if (widget.evaluationId != null) ...[
+                    const SizedBox(height: VxTokens.spaceMd),
+                    if (state.areaLoading && state.areaIdeas.isEmpty)
+                      const SizedBox(
+                        height: 220,
+                        child: VxShimmer(width: double.infinity, height: 220),
+                      )
+                    else if (state.areaError != null && state.areaIdeas.isEmpty)
+                      VxErrorState(
+                        message: state.areaError!,
+                        onRetry: state.loadAreaEvidence,
+                      )
+                    else
+                      _IdeaCityComparison(
+                        evaluation: evaluation,
+                        signals: citySignals,
                       ),
-                    ),
+                  ],
+                  if (widget.evaluationId == null) ...[
                     const SizedBox(height: VxTokens.spaceLg),
-                    VxSectionHeader(
-                      title: 'Area distribution',
-                      subtitle:
-                          'Competition = published startups. Demand proxy = reviews collected.',
-                      icon: Icons.map_outlined,
-                    ),
-                    const SizedBox(height: VxTokens.spaceSm),
-                    ...selectable.map(
-                      (area) => Padding(
-                        padding:
-                            const EdgeInsets.only(bottom: VxTokens.spaceSm),
-                        child: _AreaRow(area: area),
-                      ),
-                    ),
-                    const SizedBox(height: VxTokens.spaceLg),
-                    const VxSectionHeader(
-                      title: 'Compare two areas',
-                      subtitle:
-                          'Select normalized areas. Missing evidence is shown as unavailable, never as zero.',
-                      icon: Icons.compare_arrows,
-                    ),
-                    const SizedBox(height: VxTokens.spaceSm),
-                    if (selectable.length < 2)
+                    if (!state.isCloud)
+                      VxEmptyState(
+                        title: 'Supabase is not configured',
+                        message: VxConfig.configErrorMessage,
+                        actionLabel: 'Back to discovery',
+                        onAction: () => context.go(VxRoutes.discover),
+                      )
+                    else if (state.areaLoading && all.isEmpty)
+                      const SizedBox(
+                        height: 220,
+                        child: VxShimmer(width: double.infinity, height: 220),
+                      )
+                    else if (state.areaError != null && all.isEmpty)
+                      VxErrorState(
+                        message: state.areaError!,
+                        onRetry: state.loadAreaEvidence,
+                      )
+                    else if (all.isEmpty)
                       const VxEmptyState(
-                        title: 'Two areas are required',
+                        title: 'No geographic evidence yet',
                         message:
-                            'Add location evidence to at least two startup ideas to compare them.',
+                            'Published ideas with location details will help build regional suggestions.',
                       )
                     else ...[
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final width =
-                              (constraints.maxWidth - VxTokens.spaceSm) / 2;
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SizedBox(
-                                width: width,
-                                child: _dropdown(
-                                  label: 'First area',
-                                  value: first?.key ?? selectable.first.key,
-                                  values: selectable
-                                      .map((area) => area.key)
-                                      .toList(),
-                                  labels: {
-                                    for (final area in selectable)
-                                      area.key: area.label,
-                                  },
-                                  onChanged: (value) =>
-                                      setState(() => _firstKey = value),
-                                ),
-                              ),
-                              const SizedBox(width: VxTokens.spaceSm),
-                              SizedBox(
-                                width: width,
-                                child: _dropdown(
-                                  label: 'Second area',
-                                  value: second?.key ?? selectable.last.key,
-                                  values: selectable
-                                      .map((area) => area.key)
-                                      .toList(),
-                                  labels: {
-                                    for (final area in selectable)
-                                      area.key: area.label,
-                                  },
-                                  onChanged: (value) =>
-                                      setState(() => _secondKey = value),
-                                ),
-                              ),
-                            ],
-                          );
-                        },
+                      VxTonalCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const VxSectionHeader(
+                              title: 'Filter areas',
+                              subtitle:
+                                  'Values are normalized so capitalization and spacing do not split an area.',
+                              icon: Icons.filter_alt_outlined,
+                            ),
+                            const SizedBox(height: VxTokens.spaceSm),
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final columns =
+                                    constraints.maxWidth >= 720 ? 3 : 1;
+                                final width = (constraints.maxWidth -
+                                        VxTokens.spaceSm * (columns - 1)) /
+                                    columns;
+                                return Wrap(
+                                  spacing: VxTokens.spaceSm,
+                                  runSpacing: VxTokens.spaceSm,
+                                  children: [
+                                    SizedBox(
+                                      width: width,
+                                      child: _dropdown(
+                                        label: 'Country',
+                                        value: _country,
+                                        values: ['All', ...countries],
+                                        onChanged: (value) => setState(() {
+                                          _country = value;
+                                          _state = 'All';
+                                          _city = 'All';
+                                        }),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: width,
+                                      child: _dropdown(
+                                        label: 'State/Region',
+                                        value: _state,
+                                        values: ['All', ...states],
+                                        onChanged: (value) => setState(() {
+                                          _state = value;
+                                          _city = 'All';
+                                        }),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: width,
+                                      child: _dropdown(
+                                        label: 'City',
+                                        value: _city,
+                                        values: ['All', ...cities],
+                                        onChanged: (value) =>
+                                            setState(() => _city = value),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: VxTokens.spaceLg),
+                      VxSectionHeader(
+                        title: 'Area distribution',
+                        subtitle:
+                            'See published startup activity and the reviews collected in each area.',
+                        icon: Icons.map_outlined,
                       ),
                       const SizedBox(height: VxTokens.spaceSm),
-                      _AreaComparisonCard(
-                        comparison: AreaComparison(
-                          first ?? selectable.first,
-                          second ?? selectable.last,
+                      ...selectable.map(
+                        (area) => Padding(
+                          padding:
+                              const EdgeInsets.only(bottom: VxTokens.spaceSm),
+                          child: _AreaRow(area: area),
                         ),
                       ),
+                      const SizedBox(height: VxTokens.spaceLg),
+                      const VxSectionHeader(
+                        title: 'Compare two areas',
+                        subtitle:
+                            'Select normalized areas. Missing evidence is shown as unavailable, never as zero.',
+                        icon: Icons.compare_arrows,
+                      ),
+                      const SizedBox(height: VxTokens.spaceSm),
+                      if (selectable.length < 2)
+                        const VxEmptyState(
+                          title: 'Two areas are required',
+                          message:
+                              'Add location evidence to at least two startup ideas to compare them.',
+                        )
+                      else ...[
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final width =
+                                (constraints.maxWidth - VxTokens.spaceSm) / 2;
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: width,
+                                  child: _dropdown(
+                                    label: 'First area',
+                                    value: first?.key ?? selectable.first.key,
+                                    values: selectable
+                                        .map((area) => area.key)
+                                        .toList(),
+                                    labels: {
+                                      for (final area in selectable)
+                                        area.key: area.label,
+                                    },
+                                    onChanged: (value) =>
+                                        setState(() => _firstKey = value),
+                                  ),
+                                ),
+                                const SizedBox(width: VxTokens.spaceSm),
+                                SizedBox(
+                                  width: width,
+                                  child: _dropdown(
+                                    label: 'Second area',
+                                    value: second?.key ?? selectable.last.key,
+                                    values: selectable
+                                        .map((area) => area.key)
+                                        .toList(),
+                                    labels: {
+                                      for (final area in selectable)
+                                        area.key: area.label,
+                                    },
+                                    onChanged: (value) =>
+                                        setState(() => _secondKey = value),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: VxTokens.spaceSm),
+                        _AreaComparisonCard(
+                          comparison: AreaComparison(
+                            first ?? selectable.first,
+                            second ?? selectable.last,
+                          ),
+                        ),
+                      ],
+                      if (state.areaError != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: VxTokens.spaceSm),
+                          child: VxErrorState(
+                            message: state.areaError!,
+                            onRetry: state.loadAreaEvidence,
+                          ),
+                        ),
                     ],
-                    if (state.error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: VxTokens.spaceSm),
-                        child: VxErrorState(
-                          message: state.error!,
-                          onRetry: state.load,
-                        ),
-                      ),
                   ],
                 ],
               ),
@@ -326,6 +360,168 @@ class _AreaAnalysisScreenState extends State<AreaAnalysisScreen> {
       onChanged: (next) {
         if (next != null) onChanged(next);
       },
+    );
+  }
+}
+
+class _IdeaCityComparison extends StatefulWidget {
+  const _IdeaCityComparison({
+    required this.evaluation,
+    required this.signals,
+  });
+
+  final EvaluationEntity? evaluation;
+  final List<AreaIdeaSignal> signals;
+
+  @override
+  State<_IdeaCityComparison> createState() => _IdeaCityComparisonState();
+}
+
+class _IdeaCityComparisonState extends State<_IdeaCityComparison> {
+  @override
+  Widget build(BuildContext context) {
+    final evaluation = widget.evaluation;
+    final selected =
+        widget.signals.where((signal) => signal.score != null).take(3).toList();
+
+    return VxTonalCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          VxSectionHeader(
+            title: evaluation == null
+                ? 'Location suggestions unavailable'
+                : 'Where your idea may fit best',
+            subtitle: evaluation == null
+                ? 'This saved evaluation could not be found.'
+                : 'Ranked automatically from published ideas and reviews. These are early signals, not a promise of success.',
+            icon: Icons.location_city_outlined,
+          ),
+          if (evaluation != null) ...[
+            const SizedBox(height: VxTokens.spaceSm),
+            Text(
+              evaluation.ideaName,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: VxTokens.spaceSm),
+            if (selected.isEmpty)
+              const VxEmptyState(
+                title: 'Not enough published feedback yet',
+                message:
+                    'There is not enough city-level feedback in this category to suggest a region. You do not need to enter a location.',
+              )
+            else ...[
+              Text(
+                'The first location is the strongest match in the records available. Other locations are shown for comparison.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: VxTokens.spaceSm),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 700
+                      ? selected.length.clamp(1, 3)
+                      : 1;
+                  final width = columns == 1
+                      ? constraints.maxWidth
+                      : (constraints.maxWidth -
+                              VxTokens.spaceSm * (columns - 1)) /
+                          columns;
+                  return Wrap(
+                    spacing: VxTokens.spaceSm,
+                    runSpacing: VxTokens.spaceSm,
+                    children: [
+                      for (final signal in selected)
+                        SizedBox(
+                          width: width,
+                          child: _cityCard(
+                            signal,
+                            isStrongest: signal.key == selected.first.key,
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _cityCard(AreaIdeaSignal signal, {required bool isStrongest}) {
+    final score = signal.score;
+    return VxTonalCard(
+      color: isStrongest
+          ? Theme.of(context).colorScheme.surfaceContainerHighest
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(signal.label,
+                    style: Theme.of(context).textTheme.titleMedium),
+              ),
+              if (isStrongest)
+                const VxSentimentPill(
+                  label: 'BEST CURRENT MATCH',
+                  icon: Icons.trending_up,
+                ),
+            ],
+          ),
+          const SizedBox(height: VxTokens.spaceSm),
+          Text(
+            score == null
+                ? 'Not enough review evidence to score this city'
+                : '${score.round()} / 100 early signal',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: score == null
+                      ? VxTokens.muted(context)
+                      : VxTokens.primary(context),
+                  fontWeight: FontWeight.w800,
+                ),
+          ),
+          const SizedBox(height: VxTokens.spaceSm),
+          _CityMetric(label: 'Published ideas', value: '${signal.ideaCount}'),
+          _CityMetric(
+              label: 'Community reviews', value: '${signal.reviewCount}'),
+          _CityMetric(
+            label: 'Average rating',
+            value: signal.averageRating == null
+                ? 'Unavailable'
+                : '${signal.averageRating!.toStringAsFixed(1)} / 5',
+          ),
+          const SizedBox(height: VxTokens.spaceSm),
+          Text(
+            'This score reflects available reviews and how similar local ideas are. It is not a measure of total market size.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CityMetric extends StatelessWidget {
+  const _CityMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ),
+          Text(value, style: Theme.of(context).textTheme.labelLarge),
+        ],
+      ),
     );
   }
 }
@@ -451,11 +647,11 @@ class _AreaColumn extends StatelessWidget {
       children: [
         Text(area.label, style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: VxTokens.spaceSm),
-        _metric(context, 'Startups (competition)', '${area.ideaCount}'),
-        _metric(context, 'Reviews (demand proxy)', '${area.reviewCount}'),
+        _metric(context, 'Published startups', '${area.ideaCount}'),
+        _metric(context, 'Community reviews', '${area.reviewCount}'),
         _metric(context, 'Average rating',
             rating == null ? 'Unavailable' : rating.toStringAsFixed(2)),
-        _metric(context, 'Net sentiment',
+        _metric(context, 'Feedback tone',
             sentiment == null ? 'Unavailable' : sentiment.toStringAsFixed(2)),
         _metric(context, 'Top category', area.topCategory ?? 'Unavailable'),
         _metric(context, 'Saved ideas', '${area.savedCount}'),

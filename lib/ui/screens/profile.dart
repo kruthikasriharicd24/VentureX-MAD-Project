@@ -9,6 +9,7 @@ import 'package:venturex/core/routes.dart';
 import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
+import 'package:venturex/ui/widgets/notifications_panel.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -152,23 +153,23 @@ class ProfileScreen extends StatelessWidget {
 
     final steps = [
       (
-        'Sentiment',
-        'Each review becomes a positive, mixed or negative signal.',
+        'Customer feedback',
+        'Published reviews show what people like and where they struggle.',
         VxTokens.primary(context)
       ),
       (
-        'Aspects',
-        'Price, UX, support and reliability are checked separately.',
+        'Common topics',
+        'Repeated feedback themes are compared with the problem you describe.',
         VxColors.tertiary
       ),
       (
-        'TF-IDF',
-        'Your idea text is compared with every company description.',
+        'Similar ideas',
+        'Published startup descriptions are checked for close matches.',
         VxTokens.warning(context)
       ),
       (
-        'Weighted score',
-        'Demand, gaps, competition and feasibility form one verdict.',
+        'Overall score',
+        'Feedback, problem match, similar ideas, and your plan shape the result.',
         VxTokens.positive(context)
       ),
     ];
@@ -217,34 +218,10 @@ class ProfileScreen extends StatelessWidget {
                     runSpacing: VxTokens.spaceMd,
                     children: [
                       SizedBox(
-                        width: constraints.maxWidth >= 720
-                            ? (constraints.maxWidth - VxTokens.spaceMd * 2) / 3
-                            : constraints.maxWidth,
-                        child: VxMetricTile(
-                          value: '${app.companies.length}',
-                          label: 'Companies',
-                          icon: Icons.business_outlined,
-                          color: VxTokens.primary(context),
-                        ),
-                      ),
-                      SizedBox(
-                        width: constraints.maxWidth >= 720
-                            ? (constraints.maxWidth - VxTokens.spaceMd * 2) / 3
-                            : constraints.maxWidth,
-                        child: VxMetricTile(
-                          value: '${app.reviews.length}',
-                          label: 'Reviews',
-                          icon: Icons.rate_review_outlined,
-                          color: VxTokens.warning(context),
-                        ),
-                      ),
-                      SizedBox(
-                        width: constraints.maxWidth >= 720
-                            ? (constraints.maxWidth - VxTokens.spaceMd * 2) / 3
-                            : constraints.maxWidth,
+                        width: constraints.maxWidth,
                         child: VxMetricTile(
                           value: '${app.evaluations.length}',
-                          label: 'Evaluations',
+                          label: 'Your evaluations',
                           icon: Icons.analytics_outlined,
                           color: VxTokens.positive(context),
                         ),
@@ -405,10 +382,9 @@ class ProfileScreen extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.notifications_none),
                         title: const Text('Notifications'),
-                        subtitle: const Text(
-                            'Activity from your connected workspace'),
+                        subtitle: const Text('View activity from your ideas'),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () => context.go(VxRoutes.notifications),
+                        onTap: () => showNotificationsPanel(context),
                       ),
                     ],
                   ),

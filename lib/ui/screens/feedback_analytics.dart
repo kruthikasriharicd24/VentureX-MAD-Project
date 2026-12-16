@@ -143,7 +143,7 @@ class _FeedbackAnalyticsScreenState extends State<FeedbackAnalyticsScreen> {
                   ),
                   const SizedBox(height: VxTokens.spaceLg),
                   VxSectionHeader(
-                    title: 'Aspects mentioned in feedback',
+                    title: 'Common review topics',
                     subtitle: 'What reviewers repeatedly call out',
                     icon: Icons.tune,
                   ),
@@ -153,7 +153,7 @@ class _FeedbackAnalyticsScreenState extends State<FeedbackAnalyticsScreen> {
                         ? const Padding(
                             padding: EdgeInsets.all(VxTokens.spaceMd),
                             child: Text(
-                              'No aspects have been mentioned yet. Structured reviews will populate this chart.',
+                              'No review topics have been shared yet.',
                             ),
                           )
                         : Column(
@@ -213,7 +213,7 @@ class _FeedbackAnalyticsScreenState extends State<FeedbackAnalyticsScreen> {
                         const SizedBox(width: VxTokens.spaceSm),
                         Expanded(
                           child: Text(
-                            'Average sentiment: ${analytics.averageSentiment.toStringAsFixed(2)}. Use this with the review text before deciding what to change.',
+                            'Feedback tone score: ${analytics.averageSentiment.toStringAsFixed(2)}. Read the reviews before deciding what to change.',
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                         ),

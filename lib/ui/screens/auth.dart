@@ -537,7 +537,7 @@ class _AuthBrandPanel extends StatelessWidget {
       (
         '01',
         'Signal, not guesswork',
-        'Review sentiment and aspects become one explainable score.'
+        'Published reviews and common concerns shape a clear score.'
       ),
       (
         '02',
@@ -545,13 +545,13 @@ class _AuthBrandPanel extends StatelessWidget {
             ? 'Connected by design'
             : 'Connection required',
         VxConfig.isCloudConfigured
-            ? 'Supabase Auth, Storage and Realtime keep every screen in sync.'
-            : 'Configure Supabase Auth and the database before signing in.'
+            ? 'Your account and shared workspace stay in sync.'
+            : 'Connect to the shared workspace before signing in.'
       ),
       (
         '03',
         'Decisions you can defend',
-        'See competitors, sensitivities and confidence before you commit.'
+        'See similar startups, score ranges, and how your plan affects the result.'
       ),
     ];
     return Container(
@@ -614,8 +614,8 @@ class _AuthBrandPanel extends StatelessWidget {
                 const SizedBox(height: VxTokens.spaceMd),
                 Text(
                   VxConfig.isCloudConfigured
-                      ? 'A connected decision desk for founders who would rather show the evidence than trust a black box.'
-                      : 'A decision desk for founders who would rather show the evidence than trust a black box. Connect Supabase to enable accounts and shared data.',
+                      ? 'A connected workspace that shows the evidence behind every score.'
+                      : 'A workspace that shows the evidence behind every score. Connect to the shared workspace to enable accounts and community data.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Colors.white.withValues(alpha: 0.78),
                       ),

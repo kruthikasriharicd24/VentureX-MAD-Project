@@ -93,19 +93,31 @@ class ReportFormatter {
       ..writeln(
           'Generated: ${DateFormat('dd MMM yyyy, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(e.createdAt))}')
       ..writeln()
-      ..writeln('VIABILITY SCORE: ${e.viabilityScore.toInt()}/100 — ${e.verdict.toUpperCase()}')
-      ..writeln('CONFIDENCE: ${e.confidenceLow.toInt()}–${e.confidenceHigh.toInt()} '
-          '(${e.stability} stability, 1000 deterministic resamples)')
+      ..writeln(
+          'VIABILITY SCORE: ${e.viabilityScore.toInt()}/100 — ${e.verdict.toUpperCase()}')
+      ..writeln(
+          'ESTIMATED SCORE RANGE: ${e.confidenceLow.toInt()}–${e.confidenceHigh.toInt()} / 100 (a guide, not a chance of success)')
       ..writeln()
       ..writeln('SCORE BREAKDOWN')
       ..writeln('• Market Demand: ${e.marketDemand.toInt()}/100')
-      ..writeln('• Pain-Point Gap: ${e.painPointGap.toInt()}/100')
-      ..writeln('• Competition Saturation: ${e.competitionSaturation.toInt()}/100')
-      ..writeln('• Feasibility: ${e.feasibility.toInt()}/100')
-      ..writeln()
-      ..writeln('FORMULA')
+      ..writeln(e.categoryReviewCount < 0
+          ? '  This older report does not include the review count.'
+          : e.categoryReviewCount == 0
+              ? '  There were no published reviews in this category to help judge interest.'
+              : '  Based on feedback from ${e.categoryReviewCount} published reviews.')
+      ..writeln('• Problem Match: ${e.painPointGap.toInt()}/100')
+      ..writeln(e.negativeReviewCount < 0
+          ? '  This older report does not include the review count.'
+          : e.negativeReviewCount == 0
+              ? '  There were no published complaints to compare with the problem you described.'
+              : '  We compared your problem with feedback from ${e.negativeReviewCount} published reviews.')
       ..writeln(
-          'Viability = 0.30×Market Demand + 0.30×Pain-Point Gap + 0.20×(100−Saturation) + 0.20×Feasibility')
+          '• Room to Stand Out: ${(100 - e.competitionSaturation).toInt()}/100')
+      ..writeln(
+          '  Higher scores mean fewer close matches among published ideas we could compare.')
+      ..writeln('• Build Readiness: ${e.feasibility.toInt()}/100')
+      ..writeln(
+          '  Based on your budget, team size, intended customers, and plan to earn money.')
       ..writeln()
       ..writeln('INPUTS')
       ..writeln('Problem: ${e.problemStatement}')
@@ -119,30 +131,28 @@ class ReportFormatter {
     }
     buffer
       ..writeln()
-      ..writeln('TOP 3 SIMILAR COMPETITORS');
+      ..writeln('PUBLISHED STARTUPS WITH SIMILAR IDEAS');
     final comps = competitors(e);
     for (var i = 0; i < comps.length; i++) {
       final c = comps[i];
-      buffer.writeln(
-          '${i + 1}. ${c.name} — ${(c.similarity * 100).toInt()}% TF-IDF, '
-          'BM25 ${c.bm25.toStringAsFixed(1)}, ${c.rating.toInt()}★, ${c.category}');
-      if (c.why.isNotEmpty) buffer.writeln('   ${c.why}');
+      buffer
+          .writeln('${i + 1}. ${c.name} — ${c.rating.toInt()}★, ${c.category}');
     }
     buffer
       ..writeln()
-      ..writeln('NEGATIVE REVIEW THEMES');
+      ..writeln('COMMON REVIEW FEEDBACK');
     final themes = ReportFormatter.themes(e);
     for (var i = 0; i < themes.length; i++) {
       final theme = themes[i];
       buffer.writeln(
-          '${i + 1}. ${theme.label} — ${theme.mentions} clauses (${(theme.share * 100).toInt()}%)');
+          '${i + 1}. ${theme.label} — ${theme.mentions} mentions in published reviews');
       if (theme.representative.isNotEmpty) {
         buffer.writeln('   “${theme.representative}”');
       }
     }
     buffer
       ..writeln()
-      ..writeln('SENSITIVITY');
+      ..writeln('WHAT COULD IMPROVE THE SCORE');
     for (final factor in ReportFormatter.sensitivity(e)) {
       buffer.writeln(
           '• ${factor.name}: ${factor.low.toInt()} → ${factor.high.toInt()} '
@@ -150,19 +160,21 @@ class ReportFormatter {
     }
     buffer
       ..writeln()
-      ..writeln('TOP 3 UNMET PAIN POINTS');
+      ..writeln('COMMON COMPLAINTS');
     final points = painPoints(e);
     for (var i = 0; i < points.length; i++) {
       final p = points[i];
       final label = AspectExtractor.label(p.aspect);
-      final display =
-          label.isEmpty ? label : '${label[0].toUpperCase()}${label.substring(1)}';
+      final display = label.isEmpty
+          ? label
+          : '${label[0].toUpperCase()}${label.substring(1)}';
       buffer.writeln(
-          '${i + 1}. $display — ${p.mentions} mentions (${(p.share * 100).toInt()}% of negative aspects)');
+          '${i + 1}. $display — ${p.mentions} mentions in published reviews');
     }
     buffer
       ..writeln()
-      ..write('Generated offline by VentureX. Explainable rules, no AI APIs.');
+      ..write(
+          'Calculated locally from your inputs and available published feedback. Scores are not probabilities of success.');
     return buffer.toString();
   }
 }

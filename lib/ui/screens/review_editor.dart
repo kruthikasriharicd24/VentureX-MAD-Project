@@ -86,9 +86,8 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
     context.pop();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(widget.reviewId == 0
-            ? 'Review published'
-            : 'Review updated'),
+        content:
+            Text(widget.reviewId == 0 ? 'Review published' : 'Review updated'),
         backgroundColor: VxColors.positive,
       ),
     );
@@ -102,8 +101,12 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
         .where((company) => company.id == widget.companyId)
         .toList();
     final liveScore = SentimentScorer.score(state.text);
-    if (_titleController.text != state.title) _titleController.text = state.title;
-    if (_textController.text != state.text) _textController.text = state.text;
+    if (_titleController.text != state.title) {
+      _titleController.text = state.title;
+    }
+    if (_textController.text != state.text) {
+      _textController.text = state.text;
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -136,7 +139,8 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Overall rating', style: Theme.of(context).textTheme.titleSmall),
+                Text('Overall rating',
+                    style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: VxSpacing.sm),
                 Row(
                   children: List.generate(5, (index) {
@@ -156,7 +160,8 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
                 ),
                 if (state.visibleError('rating') != null)
                   Text(state.visibleError('rating')!,
-                      style: const TextStyle(color: VxColors.negative, fontSize: 12)),
+                      style: const TextStyle(
+                          color: VxColors.negative, fontSize: 12)),
               ],
             ),
           ),
@@ -189,9 +194,10 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
           const SizedBox(height: VxSpacing.sm),
           Row(
             children: [
-              const Icon(Icons.auto_awesome, size: 15, color: VxColors.secondary),
+              const Icon(Icons.auto_awesome,
+                  size: 15, color: VxColors.secondary),
               const SizedBox(width: 6),
-              Text('Live sentiment: ',
+              Text('Feedback tone preview: ',
                   style: Theme.of(context).textTheme.bodySmall),
               VxSentimentPill(
                   label: SentimentScorer.label(liveScore), score: liveScore),
@@ -203,8 +209,8 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 VxSectionHeader(
-                  title: 'Mentioned aspects',
-                  subtitle: 'Optional — helps the evaluator explain its verdict',
+                  title: 'Common topics',
+                  subtitle: 'Optional — helps explain what your review covers',
                 ),
                 const SizedBox(height: VxSpacing.sm),
                 Wrap(
@@ -223,8 +229,9 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
                               : VxColors.muted,
                         ),
                         selectedColor: VxColors.primary,
-                        backgroundColor:
-                            Theme.of(context).colorScheme.surfaceContainerHighest,
+                        backgroundColor: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
                         showCheckmark: false,
                       ),
                   ],
@@ -232,7 +239,7 @@ class _ReviewEditorScreenState extends State<ReviewEditorScreen> {
                 if (state.detectedAspects.isNotEmpty) ...[
                   const SizedBox(height: VxSpacing.sm),
                   Text(
-                    'Detected from text: ${state.detectedAspects.map(AspectExtractor.label).join(', ')}',
+                    'Found in your review: ${state.detectedAspects.map(AspectExtractor.label).join(', ')}',
                     style: Theme.of(context)
                         .textTheme
                         .labelSmall

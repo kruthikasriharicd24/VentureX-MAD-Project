@@ -58,8 +58,69 @@ void main() {
       expect(result.themes, isNotEmpty);
       expect(result.themes.length, lessThanOrEqualTo(3));
       expect(result.sensitivity.length, 3);
-      expect(
-          result.sensitivity.map((factor) => factor.name), contains('Budget'));
+      expect(result.sensitivity.map((factor) => factor.name),
+          contains('Available budget'));
+    });
+
+    test('review themes are selected for the submitted problem', () {
+      final company = CompanyEntity(
+        id: 1,
+        name: 'Learning platform',
+        normalizedName: 'learning platform',
+        category: 'EdTech',
+        description: 'Online learning',
+        website: '',
+        createdAt: 1,
+      );
+      final reviews = [
+        ReviewEntity(
+          companyId: 1,
+          userId: 1,
+          rating: 1,
+          title: 'Too expensive',
+          text: 'The subscription price is too high and costs too much.',
+          aspects: '',
+          sentimentScore: -0.8,
+          createdAt: 1,
+          updatedAt: 1,
+        ),
+        ReviewEntity(
+          companyId: 1,
+          userId: 2,
+          rating: 1,
+          title: 'App crashes',
+          text: 'The app crashes constantly and runs too slowly.',
+          aspects: '',
+          sentimentScore: -0.8,
+          createdAt: 2,
+          updatedAt: 2,
+        ),
+      ];
+      EvaluationInput input(String problem) => EvaluationInput(
+            ideaName: 'Exam preparation app',
+            category: 'EdTech',
+            problemStatement: problem,
+            targetAudience: 'College students',
+            revenueModel: 'Subscription',
+            budget: 80000,
+            teamSize: 3,
+          );
+      final pricing = ViabilityV2.negativeSentences(
+        input('Students cannot afford monthly subscription prices.'),
+        [company],
+        reviews,
+      );
+      final reliability = ViabilityV2.negativeSentences(
+        input('Students need an app that does not crash or run slowly.'),
+        [company],
+        reviews,
+      );
+
+      expect(pricing,
+          contains('The subscription price is too high and costs too much.'));
+      expect(reliability,
+          contains('The app crashes constantly and runs too slowly.'));
+      expect(pricing, isNot(reliability));
     });
 
     test('competitors carry BM25 and matched-term evidence', () {

@@ -5,7 +5,7 @@
 - Supabase for auth, Postgres data, Storage, Realtime and notification triggers.
 - Local SQLite (`venturex_flutter.db`) as an evaluator cache and synthetic
   benchmark only; `shared_preferences` for typed settings; secure session storage.
-- No AI/LLM APIs. Scoring is deterministic and on-device.
+- Scoring is deterministic and on-device.
 
 ## Backend boundary
 - `lib/data/backend.dart` is Supabase-only. It requires a configured client and

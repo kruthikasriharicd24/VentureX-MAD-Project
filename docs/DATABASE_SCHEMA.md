@@ -10,7 +10,7 @@
 - `supabase/seed_synthetic_catalogue.sql` — deterministic demo catalogue
 - `supabase/verification/verify_synthetic_reviews.sql` — review-contract check
 
-Local cache schema: `docs/schema/venturex_v4.sql` (SQLite; evaluator cache only).
+Local cache schema: `docs/schema/venturex_v6.sql` (SQLite; evaluator cache only).
 
 ## Tables
 

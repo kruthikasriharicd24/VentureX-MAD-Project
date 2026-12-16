@@ -10,6 +10,7 @@ import 'package:venturex/core/routes.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/discovery_state.dart';
 import 'package:venturex/ui/widgets/idea_card.dart';
+import 'package:venturex/ui/widgets/notifications_panel.dart';
 
 /// Online-first startup discovery feed. Rendered inside the app shell so the
 /// navigation chrome stays consistent with the rest of VentureX.
@@ -133,7 +134,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                         SizedBox(
                           height: VxTokens.hitTarget,
                           child: OutlinedButton.icon(
-                            onPressed: () => context.go(VxRoutes.notifications),
+                            onPressed: () => showNotificationsPanel(context),
                             icon: const Icon(
                               Icons.notifications_none,
                               size: 17,

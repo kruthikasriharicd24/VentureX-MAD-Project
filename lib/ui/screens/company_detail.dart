@@ -204,8 +204,8 @@ class CompanyDetailScreen extends StatelessWidget {
         children: [
           VxSectionHeader(
             icon: Icons.sentiment_satisfied_alt_outlined,
-            title: 'Review sentiment',
-            subtitle: 'Aggregated from stored review text',
+            title: 'Customer feedback',
+            subtitle: 'A summary of published reviews',
           ),
           const SizedBox(height: VxTokens.spaceMd),
           Row(
@@ -224,7 +224,7 @@ class CompanyDetailScreen extends StatelessWidget {
           const SizedBox(height: VxTokens.spaceMd),
           if (summary.positiveAspects.isEmpty &&
               summary.negativeAspects.isEmpty)
-            Text('No aspects detected yet.', style: VxType.caption(context))
+            Text('No review topics yet.', style: VxType.caption(context))
           else ...[
             _AspectRow(
               title: 'Praised',

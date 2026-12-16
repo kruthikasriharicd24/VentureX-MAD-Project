@@ -35,12 +35,14 @@ class ViabilityV2 {
     int runs = defaultRuns,
   }) {
     final base = ViabilityEngine.evaluate(input, companies, reviews);
-    final interval = confidenceInterval(base, input, companies, reviews, runs: runs);
+    final interval =
+        confidenceInterval(base, input, companies, reviews, runs: runs);
     final themes = NegativeClusterer.cluster(
       negativeSentences(input, companies, reviews),
       k: 3,
     );
-    final enrichedCompetitors = _enrichCompetitors(input, companies, base.competitors);
+    final enrichedCompetitors =
+        _enrichCompetitors(input, companies, base.competitors);
     final sensitivity = sensitivityAnalysis(input, base);
 
     return EvaluationResult(
@@ -48,17 +50,14 @@ class ViabilityV2 {
       verdict: base.verdict,
       recommendations: [
         ...base.recommendations,
-        'Estimated score range: ${interval.$1.round()}–${interval.$2.round()} '
-            '(${_stabilityLabel(interval.$1, interval.$2)} stability) '
-            'across $runs deterministic resamples.',
+        'The score may change as more feedback becomes available. Use it as a guide, not a promise of success.',
       ],
       competitors: enrichedCompetitors,
       painPoints: base.painPoints,
       negativeReviewCount: base.negativeReviewCount,
       categoryReviewCount: base.categoryReviewCount,
       formula: base.formula,
-      explanation:
-          '${base.explanation} Evidence was resampled $runs times on-device.',
+      explanation: base.explanation,
       confidenceLow: interval.$1,
       confidenceHigh: interval.$2,
       stability: _stabilityLabel(interval.$1, interval.$2),
@@ -88,8 +87,10 @@ class ViabilityV2 {
     final random = _DeterministicRandom(_seed(input));
     final samples = <double>[];
     for (var i = 0; i < count; i++) {
-      final demand = _perturb(base.breakdown.marketDemand, margins[0], random.nextDouble());
-      final gap = _perturb(base.breakdown.painPointGap, margins[1], random.nextDouble());
+      final demand = _perturb(
+          base.breakdown.marketDemand, margins[0], random.nextDouble());
+      final gap = _perturb(
+          base.breakdown.painPointGap, margins[1], random.nextDouble());
       final opportunity =
           _perturb(base.breakdown.opportunity, margins[2], random.nextDouble());
       final feasibility =
@@ -121,20 +122,23 @@ class ViabilityV2 {
 
   static int _seed(EvaluationInput input) {
     var seed = 2166136261;
-    for (final codeUnit in '${input.ideaName}${input.problemStatement}${input.category}'.codeUnits) {
+    for (final codeUnit
+        in '${input.ideaName}${input.problemStatement}${input.category}'
+            .codeUnits) {
       seed = ((seed ^ codeUnit) * 16777619) & 0x7fffffff;
     }
     return seed == 0 ? 1 : seed;
   }
 
-  /// The exact negative review clauses fed into k-means.
+  /// Selects negative feedback that matches this idea's problem and audience.
   static List<String> negativeSentences(
     EvaluationInput input,
     List<CompanyEntity> companies,
     List<ReviewEntity> reviews,
   ) {
     final ids = companies
-        .where((c) => c.category.toLowerCase() == input.category.toLowerCase())
+        .where(
+            (c) => ViabilityEngine.categoriesMatch(c.category, input.category))
         .map((c) => c.id)
         .toSet();
     final out = <String>[];
@@ -146,7 +150,29 @@ class ViabilityV2 {
           .toList();
       out.addAll(clauses.isEmpty ? [review.text] : clauses);
     }
-    return out;
+    final query = [
+      input.problemStatement,
+      input.targetAudience,
+      input.ideaName,
+    ].where((part) => part.trim().isNotEmpty).join(' ');
+    final similarity = TfidfSimilarity([...out, query]);
+    final queryVector = similarity.vector(query);
+    if (queryVector.isEmpty) return const [];
+    final relevant = <MapEntry<String, double>>[
+      for (final sentence in out)
+        MapEntry(
+          sentence,
+          similarity.similarityVectors(
+            queryVector,
+            similarity.vector(sentence),
+          ),
+        ),
+    ]..sort((a, b) => b.value.compareTo(a.value));
+    return relevant
+        .where((entry) => entry.value >= 0.02)
+        .take(30)
+        .map((entry) => entry.key)
+        .toList();
   }
 
   static List<CompetitorMatch> _enrichCompetitors(
@@ -207,7 +233,7 @@ class ViabilityV2 {
 
     return [
       SensitivityFactor(
-        name: 'Budget',
+        name: 'Available budget',
         low: lowBudgetFeasibility,
         high: highBudgetFeasibility,
         delta: delta(lowBudgetFeasibility, highBudgetFeasibility,
@@ -215,7 +241,7 @@ class ViabilityV2 {
         detail: '${budgetLow.toInt()} → ${budgetHigh.toInt()}',
       ),
       SensitivityFactor(
-        name: 'Team',
+        name: 'Team size',
         low: lowTeamFeasibility,
         high: highTeamFeasibility,
         delta: delta(lowTeamFeasibility, highTeamFeasibility,
@@ -223,12 +249,11 @@ class ViabilityV2 {
         detail: '$teamLow → $teamHigh people',
       ),
       SensitivityFactor(
-        name: 'Positioning clarity',
+        name: 'Problem clarity',
         low: gapLow,
         high: gapHigh,
-        delta:
-            delta(gapLow, gapHigh, ViabilityEngine.weightGap),
-        detail: 'problem statement evidence match',
+        delta: delta(gapLow, gapHigh, ViabilityEngine.weightGap),
+        detail: 'how clearly the problem is described',
       ),
     ];
   }
@@ -253,8 +278,7 @@ class ViabilityV2 {
     final price = adjusted.pricePoint;
     final priceScore = price <= 0
         ? 70.0
-        : (100 -
-                (price - benchmark).abs() / benchmark * 100)
+        : (100 - (price - benchmark).abs() / benchmark * 100)
             .clamp(0.0, 100.0)
             .toDouble();
     final chosenSegment = adjusted.segment.trim().toLowerCase();

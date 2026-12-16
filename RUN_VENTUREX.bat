@@ -4,14 +4,24 @@ setlocal
 
 set "FLUTTER=C:\flutter\bin\flutter.bat"
 set "ADB=C:\Users\Srihari\AppData\Local\Android\Sdk\platform-tools\adb.exe"
-set "APK=%CD%\build\app\outputs\flutter-apk\app-debug.apk"
+set "APK=%~dp0build\app\outputs\flutter-apk\app-debug.apk"
 
 cd /d "%~dp0"
 
 echo ============================================================
-echo  VentureX - Flutter offline build and install
+echo  VentureX - Flutter build and install
 echo ============================================================
 echo.
+
+if not exist "%~dp0dart_defines.local.json" (
+    echo [ERROR] Supabase configuration file not found:
+    echo         %~dp0dart_defines.local.json
+    echo Copy dart_defines.example.json to dart_defines.local.json and add
+    echo your Supabase project URL and publishable key.
+    echo.
+    pause
+    exit /b 1
+)
 
 if not exist "%FLUTTER%" (
     echo [ERROR] Flutter SDK not found at:
@@ -28,7 +38,7 @@ if errorlevel 1 goto :fail
 
 echo.
 echo [2/3] Building debug APK...
-call "%FLUTTER%" build apk --debug
+call "%FLUTTER%" build apk --debug --dart-define-from-file=dart_defines.local.json
 if errorlevel 1 goto :fail
 
 echo.

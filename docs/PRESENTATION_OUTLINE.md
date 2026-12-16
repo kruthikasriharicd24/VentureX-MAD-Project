@@ -1,10 +1,10 @@
 # VentureX — Presentation outline (Flutter build)
 
 ## 1. Problem
-Founders judge ideas with intuition. Startup failure literature points to missing market need and competitive pressure. Existing "AI idea validators" usually require a cloud call, a key, or a subscription.
+Founders judge ideas with intuition. Startup failure literature points to missing market need and competitive pressure. VentureX addresses this with a transparent, local scoring engine grounded in structured feedback.
 
 ## 2. Solution
-VentureX is a Supabase-backed startup intelligence app that turns structured founder and reviewer feedback into an explainable viability verdict: **Go**, **Tweak**, or **Reconsider**. Every number on screen has a visible source and formula, and the scoring engine runs on-device with no AI/LLM API.
+VentureX is a Supabase-backed startup intelligence app that turns structured founder and reviewer feedback into an explainable viability verdict: **Go**, **Tweak**, or **Reconsider**. Every number on screen has a visible source and formula, and the scoring engine runs on-device.
 
 ## 3. Live demo script
 1. Launch — branded splash, then sign in to the configured Supabase project (or register an Entrepreneur with role and location).

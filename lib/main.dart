@@ -60,7 +60,12 @@ Future<void> main() async {
     biometrics: biometrics,
   );
 
-  final app = AppState(repository, settings: settings, supabase: supabase);
+  final app = AppState(
+    repository,
+    settings: settings,
+    supabase: supabase,
+    backend: backend,
+  );
   final analytics = AnalyticsCoordinator(settings);
 
   // Paint the branded splash before seeding SQLite. A first launch can insert

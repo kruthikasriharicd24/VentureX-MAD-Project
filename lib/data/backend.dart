@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:path/path.dart' as p;
 import 'package:storage_client/storage_client.dart';
@@ -8,8 +9,10 @@ import 'package:venturex/core/config.dart';
 import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/core/supabase_service.dart';
 import 'package:venturex/data/cloud_models.dart';
+import 'package:venturex/data/models.dart';
 import 'package:venturex/data/repository.dart';
 import 'package:venturex/logic/sentiment.dart';
+import 'package:venturex/logic/types.dart';
 
 class BackendException implements Exception {
   const BackendException(this.message);
@@ -52,8 +55,11 @@ class Backend {
     String sort = 'recent',
   }) async {
     final client = _requireClient();
-    var request =
-        client.from('startup_ideas').select().eq('status', 'published');
+    var request = client
+        .from('startup_ideas')
+        .select()
+        .eq('status', 'published')
+        .eq('is_synthetic', false);
     if (category != 'All') request = request.eq('category', category);
     final needle = _filterTerm(query);
     if (needle.isNotEmpty) {
@@ -99,11 +105,51 @@ class Backend {
           country: str(row['country']),
           stateRegion: str(row['state_region']),
           city: str(row['city']),
+          status: str(row['status'], fallback: 'published'),
+          isSynthetic: row['is_synthetic'] == true,
         );
       }).toList();
       return _sortIdeas(items, sort);
     } catch (e) {
       throw BackendException(_cloudError(e, 'Could not load ideas.'));
+    }
+  }
+
+  Future<EvaluationEvidence> evaluationEvidence() async {
+    try {
+      final publishedIdeas = await ideas();
+      final rows = await _reviewRows();
+      final names = await _profileNames();
+      final reviews = rows
+          .map((row) {
+            final reviewerId = str(row['reviewer_id']);
+            return StartupReview(
+              id: str(row['id']),
+              ideaId: str(row['idea_id']),
+              authorId: reviewerId,
+              authorName: names[reviewerId] ?? 'Reviewer',
+              rating: intOf(row['rating']),
+              title: str(row['title']),
+              body: str(row['body']),
+              strengths: listOf(row['strengths']),
+              weaknesses: listOf(row['weaknesses']),
+              suggestion: str(row['suggestion']),
+              sentiment: dbl(row['sentiment_score']),
+              createdAt: dateOf(row['created_at']),
+              isSynthetic: row['is_synthetic'] == true,
+            );
+          })
+          .where((review) => !review.isSynthetic)
+          .toList();
+      return EvaluationEvidence(
+        ideas: publishedIdeas.where((idea) => !idea.isSynthetic).toList(),
+        reviews: reviews,
+      );
+    } catch (e) {
+      if (e is BackendException) rethrow;
+      throw BackendException(
+        _cloudError(e, 'Could not load published evaluation evidence.'),
+      );
     }
   }
 
@@ -132,7 +178,8 @@ class Backend {
   }
 
   Future<List<Map<String, dynamic>>> _reviewRows({String? ideaId}) async {
-    var request = supabase.client!.from('reviews').select();
+    var request =
+        supabase.client!.from('reviews').select().eq('is_synthetic', false);
     if (ideaId != null) request = request.eq('idea_id', ideaId);
     final rows = await request.order('created_at');
     return rows.map((r) => Map<String, dynamic>.from(r)).toList();
@@ -220,6 +267,7 @@ class Backend {
           .from('reviews')
           .select()
           .eq('reviewer_id', user.id)
+          .eq('is_synthetic', false)
           .order('created_at', ascending: false);
       final names = await _profileNames();
       return rows
@@ -365,9 +413,143 @@ class Backend {
         country: str(row['country']),
         stateRegion: str(row['state_region']),
         city: str(row['city']),
+        status: 'published',
       );
     } catch (e) {
       throw BackendException(_cloudError(e, 'Could not publish your idea.'));
+    }
+  }
+
+  Future<StartupIdea> saveIdea({
+    required String? ideaId,
+    required String title,
+    required String tagline,
+    required String description,
+    required String category,
+    String problem = '',
+    String solution = '',
+    String targetAudience = '',
+    List<String> features = const [],
+    String? imageUrl,
+    String country = '',
+    String stateRegion = '',
+    String city = '',
+    bool published = false,
+  }) async {
+    final client = _requireClient();
+    await _requireEntrepreneur();
+    final user = client.auth.currentUser;
+    if (user == null) {
+      throw const BackendException('Sign in to save an idea.');
+    }
+    final payload = <String, Object?>{
+      'owner_id': user.id,
+      'category': category,
+      'title': title,
+      'tagline': tagline,
+      'description': description,
+      'problem': problem,
+      'solution': solution,
+      'target_audience': targetAudience,
+      'features': features,
+      'image_url': imageUrl,
+      'country': country,
+      'state_region': stateRegion,
+      'city': city,
+      'status': published ? 'published' : 'draft',
+      if (published) 'published_at': DateTime.now().toUtc().toIso8601String(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    try {
+      final rows = ideaId == null
+          ? await client.from('startup_ideas').insert(payload).select()
+          : await client
+              .from('startup_ideas')
+              .update(payload)
+              .eq('id', ideaId)
+              .eq('owner_id', user.id)
+              .select();
+      if (rows.isEmpty) {
+        throw const BackendException('This idea could not be found.');
+      }
+      final row = rows.first;
+      return StartupIdea(
+        id: str(row['id']),
+        title: str(row['title']),
+        tagline: str(row['tagline']),
+        description: str(row['description']),
+        category: str(row['category']),
+        problem: str(row['problem']),
+        solution: str(row['solution']),
+        targetAudience: str(row['target_audience']),
+        features: listOf(row['features']),
+        imageUrl: nullableStr(row['image_url']),
+        ownerId: str(row['owner_id']),
+        ownerName: 'You',
+        publishedAt: dateOf(row['published_at'] ?? row['created_at']),
+        country: str(row['country']),
+        stateRegion: str(row['state_region']),
+        city: str(row['city']),
+        status: str(row['status'], fallback: 'published'),
+      );
+    } catch (e) {
+      throw BackendException(_cloudError(
+        e,
+        published
+            ? 'Could not publish this idea.'
+            : 'Could not save this draft.',
+      ));
+    }
+  }
+
+  Future<List<StartupIdea>> ownedIdeas() async {
+    final client = _requireClient();
+    await _requireEntrepreneur();
+    final user = client.auth.currentUser;
+    if (user == null) return const [];
+    try {
+      final rows = await client
+          .from('startup_ideas')
+          .select()
+          .eq('owner_id', user.id)
+          .order('updated_at', ascending: false);
+      final profiles = await _profileNames();
+      final saved = (await savedIds()).toList();
+      final reviews = await _reviewRows();
+      return rows.map((row) {
+        final id = str(row['id']);
+        final ideaReviews =
+            reviews.where((review) => str(review['idea_id']) == id).toList();
+        final rating = ideaReviews.isEmpty
+            ? 0.0
+            : ideaReviews.fold<int>(
+                    0, (sum, review) => sum + intOf(review['rating'])) /
+                ideaReviews.length;
+        final ownerId = str(row['owner_id']);
+        return StartupIdea(
+          id: id,
+          title: str(row['title']),
+          tagline: str(row['tagline']),
+          description: str(row['description']),
+          category: str(row['category']),
+          problem: str(row['problem']),
+          solution: str(row['solution']),
+          targetAudience: str(row['target_audience']),
+          features: listOf(row['features']),
+          imageUrl: nullableStr(row['image_url']),
+          ownerId: ownerId,
+          ownerName: profiles[ownerId] ?? 'You',
+          averageRating: rating,
+          reviewCount: ideaReviews.length,
+          publishedAt: dateOf(row['published_at'] ?? row['created_at']),
+          isSaved: saved.contains(id),
+          country: str(row['country']),
+          stateRegion: str(row['state_region']),
+          city: str(row['city']),
+        );
+      }).toList();
+    } catch (e) {
+      throw BackendException(_cloudError(e, 'Could not load your ideas.'));
     }
   }
 
@@ -379,6 +561,283 @@ class Backend {
     } catch (e) {
       throw BackendException(_cloudError(e, 'Could not delete this idea.'));
     }
+  }
+
+  // ---------- evaluation history ----------
+
+  Future<String> saveEvaluation({
+    required EvaluationInput input,
+    required EvaluationResult result,
+  }) async {
+    final client = _requireClient();
+    await _requireEntrepreneur();
+    final user = client.auth.currentUser;
+    if (user == null) {
+      throw const BackendException('Sign in to save an evaluation.');
+    }
+    try {
+      final rows = await client.from('idea_evaluations').insert({
+        'user_id': user.id,
+        'idea_name': input.ideaName,
+        'category': input.category,
+        'inputs': {
+          'problem_statement': input.problemStatement,
+          'target_audience': input.targetAudience,
+          'revenue_model': input.revenueModel,
+          'budget': input.budget,
+          'team_size': input.teamSize,
+        },
+        'scores': {
+          'market_demand': result.breakdown.marketDemand,
+          'pain_point_gap': result.breakdown.painPointGap,
+          'competition_saturation': result.breakdown.competitionSaturation,
+          'feasibility': result.breakdown.feasibility,
+          'viability': result.breakdown.viability,
+          'category_review_count': result.categoryReviewCount,
+          'negative_review_count': result.negativeReviewCount,
+        },
+        'verdict': result.verdict,
+        'viability_score': result.breakdown.viability.round(),
+        'confidence_low': result.confidenceLow.round(),
+        'confidence_high': result.confidenceHigh.round(),
+        'stability': result.stability,
+        'sensitivity': result.sensitivity
+            .map((item) => {
+                  'name': item.name,
+                  'low': item.low,
+                  'high': item.high,
+                  'delta': item.delta,
+                  'detail': item.detail,
+                })
+            .toList(),
+        'themes': result.themes
+            .map((item) => {
+                  'label': item.label,
+                  'mentions': item.mentions,
+                  'share': item.share,
+                  'representative': item.representative,
+                  'keywords': item.keywords,
+                })
+            .toList(),
+        'recommendations': result.recommendations,
+        'competitors': result.competitors
+            .map((item) => {
+                  'name': item.name,
+                  'similarity': item.similarity,
+                  'rating': item.rating,
+                  'category': item.category,
+                  'bm25': item.bm25,
+                  'why_terms': item.whyTerms,
+                })
+            .toList(),
+        'pain_points': result.painPoints
+            .map((item) => {
+                  'aspect': item.aspect,
+                  'mentions': item.mentions,
+                  'share': item.share,
+                })
+            .toList(),
+        'formula': result.formula,
+      }).select('id');
+      if (rows.isEmpty) {
+        throw const BackendException('Could not save the evaluation.');
+      }
+      return str(rows.first['id']);
+    } catch (e) {
+      if (e is BackendException) rethrow;
+      throw BackendException(_cloudError(e, 'Could not save the evaluation.'));
+    }
+  }
+
+  Future<List<EvaluationEntity>> evaluations() async {
+    final client = _requireClient();
+    await _requireEntrepreneur();
+    final user = client.auth.currentUser;
+    if (user == null) return const [];
+    try {
+      final rows = await client
+          .from('idea_evaluations')
+          .select()
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false);
+      return rows.map((row) => _evaluationEntity(row)).toList();
+    } catch (e) {
+      throw BackendException(
+        _cloudError(e, 'Could not load evaluation history.'),
+      );
+    }
+  }
+
+  Future<void> deleteEvaluation(String id) async {
+    final client = _requireClient();
+    await _requireEntrepreneur();
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await client
+          .from('idea_evaluations')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', user.id);
+    } catch (e) {
+      throw BackendException(
+        _cloudError(e, 'Could not delete the evaluation.'),
+      );
+    }
+  }
+
+  Future<String> restoreEvaluation(EvaluationEntity item) async {
+    final client = _requireClient();
+    await _requireEntrepreneur();
+    final user = client.auth.currentUser;
+    if (user == null) {
+      throw const BackendException('Sign in to restore an evaluation.');
+    }
+    try {
+      final rows = await client.from('idea_evaluations').insert({
+        'user_id': user.id,
+        'idea_name': item.ideaName,
+        'category': item.category,
+        'inputs': {
+          'problem_statement': item.problemStatement,
+          'target_audience': item.targetAudience,
+          'revenue_model': item.revenueModel,
+          'budget': item.budget,
+          'team_size': item.teamSize,
+        },
+        'scores': {
+          'market_demand': item.marketDemand,
+          'pain_point_gap': item.painPointGap,
+          'competition_saturation': item.competitionSaturation,
+          'feasibility': item.feasibility,
+          'viability': item.viabilityScore,
+          'category_review_count': item.categoryReviewCount,
+          'negative_review_count': item.negativeReviewCount,
+        },
+        'verdict': item.verdict,
+        'viability_score': item.viabilityScore.round(),
+        'confidence_low': item.confidenceLow.round(),
+        'confidence_high': item.confidenceHigh.round(),
+        'stability': item.stability,
+        'sensitivity': _decodeList(item.sensitivity),
+        'themes': _decodeList(item.themes),
+        'recommendations': item.recommendations
+            .split('\n')
+            .where((line) => line.trim().isNotEmpty)
+            .toList(),
+        'competitors': _parseCompetitors(item.competitors),
+        'pain_points': _parsePainPoints(item.painPoints),
+      }).select('id');
+      if (rows.isEmpty) {
+        throw const BackendException('Could not restore the evaluation.');
+      }
+      return str(rows.first['id']);
+    } catch (e) {
+      if (e is BackendException) rethrow;
+      throw BackendException(
+        _cloudError(e, 'Could not restore the evaluation.'),
+      );
+    }
+  }
+
+  List<Map<String, dynamic>> _decodeList(String value) {
+    if (value.isEmpty) return const [];
+    final decoded = jsonDecode(value);
+    if (decoded is! List) return const [];
+    return decoded.whereType<Map>().map(Map<String, dynamic>.from).toList();
+  }
+
+  List<Map<String, dynamic>> _parseCompetitors(String value) =>
+      value.split('\n').where((line) => line.trim().isNotEmpty).map((line) {
+        final parts = line.split('|');
+        return {
+          'name': parts.isNotEmpty ? parts[0] : '',
+          'similarity': parts.length > 1 ? double.tryParse(parts[1]) ?? 0 : 0,
+          'rating': parts.length > 2 ? double.tryParse(parts[2]) ?? 0 : 0,
+          'category': parts.length > 3 ? parts[3] : '',
+          'bm25': parts.length > 4 ? double.tryParse(parts[4]) ?? 0 : 0,
+          'why_terms': parts.length > 5 && parts[5].isNotEmpty
+              ? parts[5].split(',')
+              : <String>[],
+        };
+      }).toList();
+
+  List<Map<String, dynamic>> _parsePainPoints(String value) =>
+      value.split('\n').where((line) => line.trim().isNotEmpty).map((line) {
+        final parts = line.split('|');
+        return {
+          'aspect': parts.isNotEmpty ? parts[0] : '',
+          'mentions': parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0,
+          'share': parts.length > 2 ? double.tryParse(parts[2]) ?? 0 : 0,
+        };
+      }).toList();
+
+  EvaluationEntity _evaluationEntity(Map<String, dynamic> row) {
+    final inputs = row['inputs'] is Map
+        ? Map<String, dynamic>.from(row['inputs'] as Map)
+        : const <String, dynamic>{};
+    final scores = row['scores'] is Map
+        ? Map<String, dynamic>.from(row['scores'] as Map)
+        : const <String, dynamic>{};
+    final created = dateOf(row['created_at']);
+    final id = str(row['id']).hashCode & 0x7fffffff;
+    final competitorRows = row['competitors'] is List
+        ? (row['competitors'] as List).whereType<Map>().toList()
+        : const <Map>[];
+    final painRows = row['pain_points'] is List
+        ? (row['pain_points'] as List).whereType<Map>().toList()
+        : const <Map>[];
+    return EvaluationEntity(
+      id: id,
+      userId: 0,
+      cloudId: str(row['id']),
+      ideaName: str(row['idea_name']),
+      category: str(row['category']),
+      problemStatement: str(inputs['problem_statement']),
+      targetAudience: str(inputs['target_audience']),
+      revenueModel: str(inputs['revenue_model']),
+      budget: dbl(inputs['budget']),
+      teamSize: intOf(inputs['team_size']),
+      marketDemand: dbl(scores['market_demand']),
+      painPointGap: dbl(scores['pain_point_gap']),
+      competitionSaturation: dbl(scores['competition_saturation']),
+      feasibility: dbl(scores['feasibility']),
+      viabilityScore: dbl(row['viability_score']),
+      verdict: str(row['verdict']),
+      recommendations: listOf(row['recommendations']).join('\n'),
+      competitors: competitorRows
+          .map((item) => [
+                str(item['name']),
+                dbl(item['similarity']).toString(),
+                dbl(item['rating']).toString(),
+                str(item['category']),
+                dbl(item['bm25']).toString(),
+                (item['why_terms'] is List
+                        ? (item['why_terms'] as List)
+                            .whereType<String>()
+                            .join(',')
+                        : str(item['why']))
+                    .toString(),
+              ].join('|'))
+          .join('\n'),
+      painPoints: painRows
+          .map((item) =>
+              '${str(item['aspect'])}|${intOf(item['mentions'])}|${dbl(item['share'])}')
+          .join('\n'),
+      createdAt: created.millisecondsSinceEpoch,
+      confidenceLow: dbl(row['confidence_low']),
+      confidenceHigh: dbl(row['confidence_high']),
+      stability: str(row['stability'], fallback: 'Medium'),
+      sensitivity:
+          jsonEncode(row['sensitivity'] is List ? row['sensitivity'] : []),
+      themes: jsonEncode(row['themes'] is List ? row['themes'] : []),
+      categoryReviewCount: scores['category_review_count'] == null
+          ? -1
+          : intOf(scores['category_review_count']),
+      negativeReviewCount: scores['negative_review_count'] == null
+          ? -1
+          : intOf(scores['negative_review_count']),
+    );
   }
 
   // ---------- saved ideas ----------

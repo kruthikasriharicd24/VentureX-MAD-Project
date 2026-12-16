@@ -1,4 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:venturex/data/cloud_models.dart';
+import 'package:venturex/data/models.dart';
+import 'package:venturex/logic/tfidf.dart';
+import 'package:venturex/logic/viability.dart';
 
 /// Normalized geographic area derived from published startup ideas.
 ///
@@ -91,6 +96,7 @@ class AreaAnalysis {
   static AreaAnalysis fromIdeas(List<StartupIdea> ideas) {
     final buckets = <String, _AreaBucket>{};
     for (final idea in ideas) {
+      if (idea.isSynthetic) continue;
       final country = GeographicArea.normalize(idea.country);
       final state = GeographicArea.normalize(idea.stateRegion);
       final city = GeographicArea.normalize(idea.city);
@@ -144,6 +150,141 @@ class AreaAnalysis {
         .toList()
       ..sort();
     return AreaAnalysis(areas: areas, countries: countries);
+  }
+}
+
+class AreaIdeaSignal {
+  const AreaIdeaSignal({
+    required this.key,
+    required this.label,
+    required this.city,
+    required this.stateRegion,
+    required this.ideaCount,
+    required this.reviewCount,
+    required this.averageRating,
+    required this.similarity,
+    required this.score,
+  });
+
+  final String key;
+  final String label;
+  final String city;
+  final String stateRegion;
+  final int ideaCount;
+  final int reviewCount;
+  final double? averageRating;
+  final double? similarity;
+  final double? score;
+}
+
+class AreaIdeaAnalyzer {
+  AreaIdeaAnalyzer._();
+
+  static List<AreaIdeaSignal> compareIndiaCities(
+    EvaluationEntity evaluation,
+    List<StartupIdea> ideas,
+  ) {
+    final grouped = <String, List<StartupIdea>>{};
+    for (final idea in ideas) {
+      if (idea.isSynthetic ||
+          GeographicArea.normalize(idea.country) != 'india' ||
+          idea.city.trim().isEmpty) {
+        continue;
+      }
+      final key = [
+        GeographicArea.normalize(idea.city),
+        GeographicArea.normalize(idea.stateRegion),
+      ].join('|');
+      grouped.putIfAbsent(key, () => []).add(idea);
+    }
+
+    final query = [
+      evaluation.ideaName,
+      evaluation.problemStatement,
+      evaluation.targetAudience,
+      evaluation.revenueModel,
+    ].where((part) => part.trim().isNotEmpty).join(' ');
+    final signals = <AreaIdeaSignal>[];
+    for (final entry in grouped.entries) {
+      final cityIdeas = entry.value
+          .where((idea) => ViabilityEngine.categoriesMatch(
+                idea.category,
+                evaluation.category,
+              ))
+          .toList();
+      if (cityIdeas.isEmpty) continue;
+      final displayCity = GeographicArea.display(entry.value.first.city);
+      final displayState =
+          GeographicArea.display(entry.value.first.stateRegion);
+      final reviews =
+          cityIdeas.fold<int>(0, (total, idea) => total + idea.reviewCount);
+      final weightedRating = cityIdeas.fold<double>(
+        0,
+        (total, idea) => total + idea.averageRating * idea.reviewCount,
+      );
+      final averageRating = reviews == 0 ? null : weightedRating / reviews;
+      final documents = cityIdeas
+          .map((idea) =>
+              '${idea.title} ${idea.tagline} ${idea.problem} ${idea.description} ${idea.targetAudience}')
+          .toList();
+      final similarity =
+          documents.isEmpty ? null : _averageTopSimilarity(query, documents);
+      final score = reviews == 0 || averageRating == null || similarity == null
+          ? null
+          : _opportunitySignal(reviews, averageRating, similarity);
+      signals.add(AreaIdeaSignal(
+        key: entry.key,
+        label: [
+          displayCity,
+          displayState,
+        ].where((part) => part.isNotEmpty).join(', '),
+        city: displayCity,
+        stateRegion: displayState,
+        ideaCount: cityIdeas.length,
+        reviewCount: reviews,
+        averageRating: averageRating,
+        similarity: similarity,
+        score: score,
+      ));
+    }
+    signals.sort((a, b) {
+      if (a.score != null && b.score != null) {
+        return b.score!.compareTo(a.score!);
+      }
+      if (a.score != null) return -1;
+      if (b.score != null) return 1;
+      return a.label.compareTo(b.label);
+    });
+    return signals;
+  }
+
+  static double? _averageTopSimilarity(String query, List<String> documents) {
+    final corpus = [...documents, query];
+    final similarity = TfidfSimilarity(corpus);
+    final queryVector = similarity.vector(query);
+    if (queryVector.isEmpty) return null;
+    final scores = [
+      for (final document in documents)
+        similarity.similarityVectors(queryVector, similarity.vector(document)),
+    ]..sort((a, b) => b.compareTo(a));
+    final top = scores.take(5).toList();
+    return top.fold<double>(0, (sum, value) => sum + value) / top.length;
+  }
+
+  static double _opportunitySignal(
+    int reviewCount,
+    double averageRating,
+    double ideaSimilarity,
+  ) {
+    final activity = (math.log(1 + reviewCount) / math.log(101) * 100)
+        .clamp(0.0, 100.0)
+        .toDouble();
+    final rating = ((averageRating - 1) / 4 * 100).clamp(0.0, 100.0).toDouble();
+    final differentiation =
+        (100 - ideaSimilarity * 100).clamp(0.0, 100.0).toDouble();
+    return (0.45 * activity + 0.25 * rating + 0.30 * differentiation)
+        .clamp(0.0, 100.0)
+        .toDouble();
   }
 }
 

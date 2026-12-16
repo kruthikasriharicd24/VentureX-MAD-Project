@@ -28,4 +28,4 @@ The supplied Android brief mentions Gradle version catalogs and KSP/kapt. This p
 | `path_provider` | 2.1.x | Temporary PDF file location |
 | `flutter_lints` | 6.0.0 | Analyzer rules |
 
-The client uses `supabase_flutter` (Auth/Postgres/Storage/Realtime) and no LLM or analytics SDK. The Flutter Android Gradle plugin may bring a Kotlin Gradle Plugin warning for `share_plus` and `workmanager_android`; builds still complete successfully.
+The client uses `supabase_flutter` (Auth/Postgres/Storage/Realtime) and no external model or analytics SDK. The Flutter Android Gradle plugin may bring a Kotlin Gradle Plugin warning for `share_plus` and `workmanager_android`; builds still complete successfully.

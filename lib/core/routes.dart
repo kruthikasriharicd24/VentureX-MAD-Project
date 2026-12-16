@@ -8,7 +8,6 @@ import 'package:venturex/ui/screens/area_analysis.dart';
 import 'package:venturex/ui/screens/creator_dashboard.dart';
 import 'package:venturex/ui/screens/discovery.dart';
 import 'package:venturex/ui/screens/feedback_analytics.dart';
-import 'package:venturex/ui/screens/notifications.dart';
 import 'package:venturex/ui/screens/publish_idea.dart';
 import 'package:venturex/ui/screens/reviewer_dashboard.dart';
 import 'package:venturex/ui/screens/shell.dart';
@@ -33,7 +32,6 @@ class VxRoutes {
   static const String addCompany = VxAddCompanyRoute.routePath;
   static const String discover = '/discover';
   static const String publish = '/publish';
-  static const String notifications = '/notifications';
   static const String feedback = '/feedback';
   static const String creator = '/creator';
   static const String reviewer = '/reviewer';
@@ -170,12 +168,11 @@ GoRouter buildRouter(AppState app, {SettingsStore? settings}) {
             builder: (context, state) => const DiscoveryScreen(),
           ),
           GoRoute(
-            path: VxRoutes.notifications,
-            builder: (context, state) => const NotificationsScreen(),
-          ),
-          GoRoute(
             path: VxRoutes.areas,
-            builder: (context, state) => const AreaAnalysisScreen(),
+            builder: (context, state) => AreaAnalysisScreen(
+              evaluationId:
+                  int.tryParse(state.uri.queryParameters['evaluationId'] ?? ''),
+            ),
           ),
           GoRoute(
             path: VxRoutes.feedback,
@@ -228,6 +225,12 @@ GoRouter buildRouter(AppState app, {SettingsStore? settings}) {
       GoRoute(
         path: VxRoutes.publish,
         builder: (context, state) => const PublishIdeaScreen(),
+      ),
+      GoRoute(
+        path: '/publish/:ideaId',
+        builder: (context, state) => PublishIdeaScreen(
+          ideaId: state.pathParameters['ideaId'],
+        ),
       ),
       GoRoute(
         path: '/ideas/:ideaId/review',

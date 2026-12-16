@@ -6,10 +6,11 @@ on-device engine turns that feedback into a **Go**, **Tweak** or **Reconsider**
 verdict. Supabase owns accounts, profiles, ideas, reviews, saves, images,
 notifications, analytics and realtime updates.
 
-No AI/LLM APIs and no `service_role` key ship in the client. The Supabase URL and
-publishable/anon key are injected with `--dart-define`. Without credentials the
-app shows a professional **setup required** screen with retry — it never writes
-to a fake local workspace. See `docs/SUPABASE_SETUP.md`.
+Idea evaluations use VentureX's explainable local scoring engine. No
+`service_role` key ships in the client. The Supabase URL and publishable/anon
+key are injected with `--dart-define`. Without credentials the app shows a
+professional **setup required** screen with retry — it never writes to a fake
+local workspace. See `docs/SUPABASE_SETUP.md`.
 
 This folder contains the **Flutter / Dart** rebuild. The original Kotlin/Compose
 implementation is preserved at `C:\Users\Srihari\Documents\VentureX_Kotlin_Backup`
@@ -99,7 +100,7 @@ using `docs/SUPABASE_SETUP.md`.
 
 ---
 
-## 3. Explainable engine (no AI)
+## 3. Explainable engine
 
 1. **VADER-style lexicon sentiment** — negation, boosters, diminutives, punctuation, CAPS, emoji and sentence-level aggregation compressed to `[-1, 1]`.
 2. **Eight-aspect extraction** — price, UX, support, reliability, delivery, trust, features and performance with stemmed lexicons and per-sentence aspect sentiment. The original six-aspect API remains available for compatibility.

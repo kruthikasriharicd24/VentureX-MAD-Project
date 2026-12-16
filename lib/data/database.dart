@@ -15,13 +15,14 @@ import 'package:venturex/data/models.dart';
 /// which also used package `com.venturex.app` with a Room database called
 /// `venturex.db`. Reusing that filename made the Flutter app open a Room
 /// schema, so it could never seed or authenticate correctly.
-/// Schema v4 adds the synthetic-data flags used to label seeded feedback.
+/// Schema v4 adds synthetic-data labels; v5 maps local evaluations to cloud IDs;
+/// v6 persists reviewer evidence counts for plain-language score explanations.
 class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 4;
-  static const String schemaName = 'venturex_v4.sql';
+  static const int schemaVersion = 6;
+  static const String schemaName = 'venturex_v6.sql';
 
   Database? _db;
   String? _customPath;
@@ -78,6 +79,10 @@ class AppDatabase {
   /// are idempotent, so they also repair a database created by a build whose
   /// upgrade path missed them.
   Future<void> _ensureAuxObjects(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_evaluations_cloud_id
+      ON idea_evaluations(cloud_id) WHERE cloud_id IS NOT NULL
+    ''');
     await db.execute('''
       CREATE TABLE IF NOT EXISTS review_helpful_votes (
         review_id INTEGER NOT NULL,
@@ -198,6 +203,9 @@ class AppDatabase {
         stability TEXT NOT NULL DEFAULT 'Medium',
         sensitivity TEXT NOT NULL DEFAULT '',
         themes TEXT NOT NULL DEFAULT '',
+        cloud_id TEXT,
+        category_review_count INTEGER NOT NULL DEFAULT -1,
+        negative_review_count INTEGER NOT NULL DEFAULT -1,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     ''');
@@ -239,6 +247,19 @@ class AppDatabase {
           'ALTER TABLE users ADD COLUMN is_synthetic INTEGER NOT NULL DEFAULT 0');
       await db.execute(
           'ALTER TABLE reviews ADD COLUMN is_synthetic INTEGER NOT NULL DEFAULT 0');
+    }
+    if (oldVersion < 5) {
+      await db.execute('ALTER TABLE idea_evaluations ADD COLUMN cloud_id TEXT');
+      await db.execute('''
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_evaluations_cloud_id
+        ON idea_evaluations(cloud_id) WHERE cloud_id IS NOT NULL
+      ''');
+    }
+    if (oldVersion < 6) {
+      await db.execute(
+          'ALTER TABLE idea_evaluations ADD COLUMN category_review_count INTEGER NOT NULL DEFAULT -1');
+      await db.execute(
+          'ALTER TABLE idea_evaluations ADD COLUMN negative_review_count INTEGER NOT NULL DEFAULT -1');
     }
     // Older builds could set the schema version before every auxiliary object
     // existed. The repair is idempotent, so it always runs on upgrade.
@@ -335,6 +356,14 @@ class AppDatabase {
     final rows =
         await db.query('users', where: 'id = ?', whereArgs: [id], limit: 1);
     return rows.isEmpty ? null : UserEntity.fromMap(rows.first);
+  }
+
+  Future<void> cacheAuthUser(UserEntity user) async {
+    await db.insert(
+      'users',
+      user.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<int> countUsersByEmail(String email) async {
@@ -596,6 +625,40 @@ class AppDatabase {
 
   Future<int> insertEvaluation(EvaluationEntity entity) =>
       db.insert('idea_evaluations', entity.toMap()..remove('id'));
+
+  Future<EvaluationEntity?> evaluationByCloudId(String cloudId) async {
+    final rows = await db.query(
+      'idea_evaluations',
+      where: 'cloud_id = ?',
+      whereArgs: [cloudId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : EvaluationEntity.fromMap(rows.first);
+  }
+
+  Future<int> cacheCloudEvaluation(EvaluationEntity entity) async {
+    final existing = await evaluationByCloudId(entity.cloudId!);
+    if (existing == null) {
+      return db.insert(
+        'idea_evaluations',
+        entity.toMap()..remove('id'),
+      );
+    }
+    await db.update(
+      'idea_evaluations',
+      entity.toMap()..remove('id'),
+      where: 'id = ?',
+      whereArgs: [existing.id],
+    );
+    return existing.id;
+  }
+
+  Future<int> attachCloudId(int id, int userId, String cloudId) => db.update(
+        'idea_evaluations',
+        {'cloud_id': cloudId},
+        where: 'id = ? AND user_id = ?',
+        whereArgs: [id, userId],
+      );
 
   /// Re-inserts an evaluation with its original id so undo restores the exact
   /// row that was deleted rather than creating a lookalike with a new id.

@@ -207,6 +207,9 @@ class EvaluationEntity {
   final String stability;
   final String sensitivity;
   final String themes;
+  final String? cloudId;
+  final int categoryReviewCount;
+  final int negativeReviewCount;
 
   const EvaluationEntity({
     this.id = 0,
@@ -233,7 +236,47 @@ class EvaluationEntity {
     this.stability = 'Medium',
     this.sensitivity = '',
     this.themes = '',
+    this.cloudId,
+    this.categoryReviewCount = 0,
+    this.negativeReviewCount = 0,
   });
+
+  EvaluationEntity copyWith({
+    int? id,
+    int? userId,
+    String? cloudId,
+    int? categoryReviewCount,
+    int? negativeReviewCount,
+  }) =>
+      EvaluationEntity(
+        id: id ?? this.id,
+        userId: userId ?? this.userId,
+        ideaName: ideaName,
+        category: category,
+        problemStatement: problemStatement,
+        targetAudience: targetAudience,
+        revenueModel: revenueModel,
+        budget: budget,
+        teamSize: teamSize,
+        marketDemand: marketDemand,
+        painPointGap: painPointGap,
+        competitionSaturation: competitionSaturation,
+        feasibility: feasibility,
+        viabilityScore: viabilityScore,
+        verdict: verdict,
+        recommendations: recommendations,
+        competitors: competitors,
+        painPoints: painPoints,
+        createdAt: createdAt,
+        confidenceLow: confidenceLow,
+        confidenceHigh: confidenceHigh,
+        stability: stability,
+        sensitivity: sensitivity,
+        themes: themes,
+        cloudId: cloudId ?? this.cloudId,
+        categoryReviewCount: categoryReviewCount ?? this.categoryReviewCount,
+        negativeReviewCount: negativeReviewCount ?? this.negativeReviewCount,
+      );
 
   factory EvaluationEntity.fromMap(Map<String, Object?> map) =>
       EvaluationEntity(
@@ -262,6 +305,11 @@ class EvaluationEntity {
         stability: map['stability'] as String? ?? 'Medium',
         sensitivity: map['sensitivity'] as String? ?? '',
         themes: map['themes'] as String? ?? '',
+        cloudId: map['cloud_id'] as String?,
+        categoryReviewCount:
+            (map['category_review_count'] as num?)?.toInt() ?? -1,
+        negativeReviewCount:
+            (map['negative_review_count'] as num?)?.toInt() ?? -1,
       );
 
   Map<String, Object?> toMap() => {
@@ -289,6 +337,9 @@ class EvaluationEntity {
         'stability': stability,
         'sensitivity': sensitivity,
         'themes': themes,
+        'cloud_id': cloudId,
+        'category_review_count': categoryReviewCount,
+        'negative_review_count': negativeReviewCount,
       };
 }
 
@@ -359,7 +410,7 @@ class IdeaFormState {
 
   const IdeaFormState({
     this.ideaName = '',
-    this.category = 'EdTech',
+    this.category = '',
     this.problemStatement = '',
     this.targetAudience = '',
     this.revenueModel = '',

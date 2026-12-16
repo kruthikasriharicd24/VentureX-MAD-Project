@@ -7,6 +7,7 @@ import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
+import 'package:venturex/ui/widgets/notifications_panel.dart';
 
 /// Adaptive app shell: bottom navigation on phones, a persistent rail plus a
 /// contextual pane on tablets/desktops. [PopScope] gives predictive-back a
@@ -121,7 +122,8 @@ class MainShell extends StatelessWidget {
                 top: false,
                 child: Container(
                   margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                   decoration: BoxDecoration(
                     color: Theme.of(context).brightness == Brightness.dark
                         ? const Color(0xFF0B0F14)
@@ -187,9 +189,6 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String location;
 
   (String, String) get _heading {
-    if (location.startsWith(VxRoutes.notifications)) {
-      return ('Notifications', 'Activity from your connected workspace');
-    }
     if (location.startsWith(VxRoutes.feedback)) {
       return ('Feedback analytics', 'Signals calculated from stored reviews');
     }
@@ -330,7 +329,7 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
         IconButton(
           tooltip: 'Notifications',
           icon: const Icon(Icons.notifications_none),
-          onPressed: () => context.go(VxRoutes.notifications),
+          onPressed: () => showNotificationsPanel(context),
         ),
         const SizedBox(width: VxSpacing.xs),
         Padding(
@@ -519,8 +518,8 @@ class _ContextPane extends StatelessWidget {
               ),
               const SizedBox(height: VxSpacing.sm),
               Text(
-                'Scores are computed from stored reviews with a visible formula. '
-                'Supabase is the source of truth for accounts, ideas and reviews.',
+                'Scores use the details you enter and available published feedback. '
+                'Your account, ideas and reviews are saved to the shared workspace.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

@@ -53,10 +53,10 @@ void main() {
     expect(signIn.onTap, isNotNull);
   });
 
-  testWidgets('persisted sample benchmark hydrates the evaluator fields',
+  testWidgets('evaluator opens with blank fields and no sample idea',
       (tester) async {
     await _phone(tester);
-    final app = AppState(AppRepository(AppDatabase.instance))..demoMode = true;
+    final app = AppState(AppRepository(AppDatabase.instance));
     await tester.pumpWidget(MultiProvider(
       providers: [
         ChangeNotifierProvider<AppState>.value(value: app),
@@ -67,17 +67,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Sample benchmark loaded — the bundled idea is prefilled.'),
-      findsOneWidget,
-    );
-    expect(
       tester.widget<TextField>(_field('Idea name')).controller!.text,
-      'StudyLoop',
+      '',
     );
     expect(
       tester.widget<TextField>(_field('Target audience')).controller!.text,
-      'College students preparing for competitive exams',
+      '',
     );
+    expect(tester.widget<TextField>(_field('Budget (₹)')).controller!.text, '');
+    expect(tester.widget<TextField>(_field('Team size')).controller!.text, '');
+    expect(find.text('Load sample idea'), findsNothing);
+    expect(find.text('Choose a category'), findsOneWidget);
   });
 
   testWidgets('shell leaves system back to the router and exposes every tab',

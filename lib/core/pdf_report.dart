@@ -43,7 +43,7 @@ class VxPdfReport {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                _t('VENTUREX  /  OFFLINE REPORT'),
+                _t('VENTUREX  /  LOCAL SCORE REPORT'),
                 style: pw.TextStyle(
                   fontSize: 9,
                   fontWeight: pw.FontWeight.bold,
@@ -51,7 +51,7 @@ class VxPdfReport {
                 ),
               ),
               pw.Text(
-                _t('Explainable rules, no AI APIs'),
+                _t('Score from your inputs and available feedback'),
                 style: pw.TextStyle(fontSize: 8, color: _muted),
               ),
             ],
@@ -60,7 +60,8 @@ class VxPdfReport {
         footer: (context) => pw.Container(
           margin: const pw.EdgeInsets.only(top: 12),
           padding: const pw.EdgeInsets.only(top: 8),
-          decoration: pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: _line))),
+          decoration: pw.BoxDecoration(
+              border: pw.Border(top: pw.BorderSide(color: _line))),
           child: pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
@@ -79,15 +80,37 @@ class VxPdfReport {
           _hero(entity, accent, generated),
           pw.SizedBox(height: 16),
           _section('Score breakdown', [
-            _score('Market demand', entity.marketDemand, _brand),
-            _score('Pain-point gap', entity.painPointGap, _brand),
-            _score('Competition saturation', entity.competitionSaturation, _muted),
-            _score('Feasibility', entity.feasibility, _brand),
-            pw.SizedBox(height: 6),
-            pw.Text(
-              _t('Viability = 0.30 Demand + 0.30 Gap + 0.20 (100 - Saturation) '
-                  '+ 0.20 Feasibility'),
-              style: pw.TextStyle(fontSize: 9, color: _muted),
+            _score(
+              'Market demand',
+              entity.marketDemand,
+              _brand,
+              entity.categoryReviewCount < 0
+                  ? 'This older report does not include the review count.'
+                  : entity.categoryReviewCount == 0
+                      ? 'There were no published reviews in this category to help judge interest.'
+                      : 'Based on feedback from ${entity.categoryReviewCount} published reviews in this category.',
+            ),
+            _score(
+              'Problem match',
+              entity.painPointGap,
+              _brand,
+              entity.negativeReviewCount < 0
+                  ? 'This older report does not include the review count.'
+                  : entity.negativeReviewCount == 0
+                      ? 'There were no published complaints to compare with the problem you described.'
+                      : 'We compared your problem with feedback from ${entity.negativeReviewCount} published reviews.',
+            ),
+            _score(
+              'Room to stand out',
+              100 - entity.competitionSaturation,
+              _muted,
+              'A higher score means fewer close matches among the published ideas we could compare.',
+            ),
+            _score(
+              'Build readiness',
+              entity.feasibility,
+              _brand,
+              'Based on your budget, team size, intended customers, and plan to earn money.',
             ),
           ]),
           pw.SizedBox(height: 14),
@@ -101,13 +124,13 @@ class VxPdfReport {
           pw.SizedBox(height: 14),
           _section('Recommendations', _bullets(entity.recommendations)),
           pw.SizedBox(height: 14),
-          _section('Similar companies', _competitors(entity)),
+          _section('Similar published startups', _competitors(entity)),
           pw.SizedBox(height: 14),
-          _section('Negative review themes', _themes(entity)),
+          _section('Common review feedback', _themes(entity)),
           pw.SizedBox(height: 14),
-          _section('Sensitivity', _sensitivity(entity)),
+          _section('How input changes affect the score', _sensitivity(entity)),
           pw.SizedBox(height: 14),
-          _section('Unmet pain points', _painPoints(entity)),
+          _section('Common complaints', _painPoints(entity)),
         ],
       ),
     );
@@ -157,12 +180,14 @@ class VxPdfReport {
         children: [
           pw.Text(
             _t('${entity.category.toUpperCase()}  /  VERDICT'),
-            style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _brand),
+            style: pw.TextStyle(
+                fontSize: 9, fontWeight: pw.FontWeight.bold, color: _brand),
           ),
           pw.SizedBox(height: 4),
           pw.Text(
             _t(entity.ideaName),
-            style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: _ink),
+            style: pw.TextStyle(
+                fontSize: 22, fontWeight: pw.FontWeight.bold, color: _ink),
           ),
           pw.SizedBox(height: 10),
           pw.Row(
@@ -170,7 +195,10 @@ class VxPdfReport {
             children: [
               pw.Text(
                 _t('${entity.viabilityScore.toInt()}/100'),
-                style: pw.TextStyle(fontSize: 30, fontWeight: pw.FontWeight.bold, color: accent),
+                style: pw.TextStyle(
+                    fontSize: 30,
+                    fontWeight: pw.FontWeight.bold,
+                    color: accent),
               ),
               pw.SizedBox(width: 12),
               pw.Padding(
@@ -184,7 +212,8 @@ class VxPdfReport {
                   ),
                   child: pw.Text(
                     _t(entity.verdict.toUpperCase()),
-                    style: const pw.TextStyle(fontSize: 10, color: PdfColors.white),
+                    style: const pw.TextStyle(
+                        fontSize: 10, color: PdfColors.white),
                   ),
                 ),
               ),
@@ -192,9 +221,9 @@ class VxPdfReport {
           ),
           pw.SizedBox(height: 6),
           pw.Text(
-            _t('Confidence ${entity.confidenceLow.toInt()} - '
-                '${entity.confidenceHigh.toInt()} (${entity.stability} stability, '
-                '1000 on-device resamples)'),
+            _t('Estimated score range: ${entity.confidenceLow.toInt()} - '
+                '${entity.confidenceHigh.toInt()} / 100. This is a guide, '
+                'not a chance of success.'),
             style: pw.TextStyle(fontSize: 9, color: _muted),
           ),
         ],
@@ -212,7 +241,8 @@ class VxPdfReport {
             pw.SizedBox(width: 8),
             pw.Text(
               _t(title.toUpperCase()),
-              style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: _ink),
+              style: pw.TextStyle(
+                  fontSize: 11, fontWeight: pw.FontWeight.bold, color: _ink),
             ),
           ],
         ),
@@ -222,7 +252,12 @@ class VxPdfReport {
     );
   }
 
-  static pw.Widget _score(String label, double value, PdfColor color) {
+  static pw.Widget _score(
+    String label,
+    double value,
+    PdfColor color,
+    String explanation,
+  ) {
     final width = (value.clamp(0, 100) / 100 * 360).round();
     return pw.Padding(
       padding: const pw.EdgeInsets.only(bottom: 7),
@@ -234,7 +269,10 @@ class VxPdfReport {
             children: [
               pw.Text(_t(label), style: pw.TextStyle(fontSize: 9, color: _ink)),
               pw.Text(_t('${value.toInt()}/100'),
-                  style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: color)),
+                  style: pw.TextStyle(
+                      fontSize: 9,
+                      fontWeight: pw.FontWeight.bold,
+                      color: color)),
             ],
           ),
           pw.SizedBox(height: 3),
@@ -246,6 +284,9 @@ class VxPdfReport {
               borderRadius: pw.BorderRadius.circular(3),
             ),
           ),
+          pw.SizedBox(height: 3),
+          pw.Text(_t(explanation),
+              style: pw.TextStyle(fontSize: 8, color: _muted)),
         ],
       ),
     );
@@ -257,7 +298,8 @@ class VxPdfReport {
           text: pw.TextSpan(children: [
             pw.TextSpan(
               text: _t('$label: '),
-              style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _ink),
+              style: pw.TextStyle(
+                  fontSize: 9, fontWeight: pw.FontWeight.bold, color: _ink),
             ),
             pw.TextSpan(
               text: value,
@@ -274,7 +316,10 @@ class VxPdfReport {
         .where((line) => line.isNotEmpty)
         .toList();
     if (lines.isEmpty) {
-      return [pw.Text(_t('No recommendations recorded.'), style: pw.TextStyle(fontSize: 9, color: _muted))];
+      return [
+        pw.Text(_t('No recommendations recorded.'),
+            style: pw.TextStyle(fontSize: 9, color: _muted))
+      ];
     }
     return [
       for (final line in lines)
@@ -289,7 +334,10 @@ class VxPdfReport {
   static List<pw.Widget> _competitors(EvaluationEntity entity) {
     final competitors = ReportFormatter.competitors(entity).take(3).toList();
     if (competitors.isEmpty) {
-      return [pw.Text(_t('No competitor evidence recorded.'), style: pw.TextStyle(fontSize: 9, color: _muted))];
+      return [
+        pw.Text(_t('No similar published startup descriptions were available.'),
+            style: pw.TextStyle(fontSize: 9, color: _muted))
+      ];
     }
     return [
       for (var i = 0; i < competitors.length; i++)
@@ -297,8 +345,6 @@ class VxPdfReport {
           padding: const pw.EdgeInsets.only(bottom: 5),
           child: pw.Text(
             _t('${i + 1}. ${competitors[i].name} - '
-                '${(competitors[i].similarity * 100).toInt()}% TF-IDF, '
-                'BM25 ${competitors[i].bm25.toStringAsFixed(1)}, '
                 '${competitors[i].rating.toInt()} stars, '
                 '${competitors[i].category}'),
             style: pw.TextStyle(fontSize: 9, color: _ink),
@@ -310,7 +356,10 @@ class VxPdfReport {
   static List<pw.Widget> _themes(EvaluationEntity entity) {
     final themes = ReportFormatter.themes(entity).take(3).toList();
     if (themes.isEmpty) {
-      return [pw.Text(_t('No clustered themes recorded.'), style: pw.TextStyle(fontSize: 9, color: _muted))];
+      return [
+        pw.Text(_t('No verified reviewer feedback in this category yet.'),
+            style: pw.TextStyle(fontSize: 9, color: _muted))
+      ];
     }
     return [
       for (var i = 0; i < themes.length; i++)
@@ -321,8 +370,9 @@ class VxPdfReport {
             children: [
               pw.Text(
                 _t('${i + 1}. ${themes[i].label} - ${themes[i].mentions} '
-                    'clauses (${(themes[i].share * 100).toInt()}%)'),
-                style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _ink),
+                    'mentions in published reviews'),
+                style: pw.TextStyle(
+                    fontSize: 9, fontWeight: pw.FontWeight.bold, color: _ink),
               ),
               if (themes[i].representative.isNotEmpty)
                 pw.Text(_t('"${themes[i].representative}"'),
@@ -336,7 +386,10 @@ class VxPdfReport {
   static List<pw.Widget> _sensitivity(EvaluationEntity entity) {
     final factors = ReportFormatter.sensitivity(entity).take(4).toList();
     if (factors.isEmpty) {
-      return [pw.Text(_t('No sensitivity analysis recorded.'), style: pw.TextStyle(fontSize: 9, color: _muted))];
+      return [
+        pw.Text(_t('No input comparison is available for this report.'),
+            style: pw.TextStyle(fontSize: 9, color: _muted))
+      ];
     }
     return [
       for (final factor in factors)
@@ -355,7 +408,10 @@ class VxPdfReport {
   static List<pw.Widget> _painPoints(EvaluationEntity entity) {
     final points = ReportFormatter.painPoints(entity).take(3).toList();
     if (points.isEmpty) {
-      return [pw.Text(_t('No unmet pain points recorded.'), style: pw.TextStyle(fontSize: 9, color: _muted))];
+      return [
+        pw.Text(_t('No verified reviewer feedback is available yet.'),
+            style: pw.TextStyle(fontSize: 9, color: _muted))
+      ];
     }
     return [
       for (var i = 0; i < points.length; i++)
@@ -363,7 +419,7 @@ class VxPdfReport {
           padding: const pw.EdgeInsets.only(bottom: 4),
           child: pw.Text(
             _t('${i + 1}. ${points[i].aspect} - ${points[i].mentions} '
-                'mentions (${(points[i].share * 100).toInt()}% of negatives)'),
+                'mentions in published reviews'),
             style: pw.TextStyle(fontSize: 9, color: _ink),
           ),
         ),

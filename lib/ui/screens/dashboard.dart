@@ -340,9 +340,9 @@ class DashboardScreen extends StatelessWidget {
         children: [
           VxSectionHeader(
             icon: Icons.insert_chart_outlined,
-            title: 'Sentiment by category',
+            title: 'Customer feedback by category',
             subtitle: topCategory == null
-                ? 'Signals from stored reviews'
+                ? 'Summary of published reviews'
                 : '${topCategory.category} leads at '
                     '${(topCategory.averageSentiment * 100).round()}%',
           ),
@@ -365,7 +365,7 @@ class DashboardScreen extends StatelessWidget {
         children: [
           VxSectionHeader(
             icon: Icons.trending_up,
-            title: 'Sentiment momentum',
+            title: 'Feedback over time',
             subtitle:
                 '${MonthlyTrendAnalyzer.describe(data.sentimentMomentum)} · '
                 '${momentum >= 0 ? '+' : ''}'
