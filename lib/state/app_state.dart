@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -18,7 +17,6 @@ import 'package:venturex/logic/sentiment.dart';
 import 'package:venturex/logic/trends.dart';
 import 'package:venturex/logic/types.dart';
 import 'package:venturex/logic/viability_engine.dart';
-import 'package:venturex/logic/validation_tools.dart';
 
 /// Result of a sign-in, registration or recovery action.
 ///
@@ -820,113 +818,6 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
     return id;
-  }
-
-  Future<void> saveValidationTools(
-    int evaluationId,
-    ValidationToolsData data,
-  ) async {
-    final current = user;
-    if (current == null) {
-      throw StateError('Sign in before saving report assumptions.');
-    }
-    final existing = evaluation(evaluationId);
-    if (existing == null) {
-      throw StateError('Evaluation is no longer available.');
-    }
-    final input = EvaluationInput(
-      ideaName: existing.ideaName,
-      category: existing.category,
-      problemStatement: existing.problemStatement,
-      targetAudience: existing.targetAudience,
-      revenueModel: existing.revenueModel,
-      budget: existing.budget,
-      teamSize: existing.teamSize,
-      selectedCity: existing.selectedCity,
-      customerValidationYesCount: data.customerValidationYesCount,
-    );
-    final result = ViabilityEngine.evaluate(
-      input,
-      reviewEvidence: reviewEvidenceFor(existing.category),
-    );
-    final updated = existing.copyWith(
-      marketDemand: result.breakdown.marketDemand,
-      painPointGap: result.breakdown.painPointGap,
-      competitionSaturation: result.breakdown.competitionSaturation,
-      feasibility: result.breakdown.feasibility,
-      areaFit: result.breakdown.areaFit,
-      founderReadiness: result.breakdown.founderReadiness,
-      viabilityScore: result.breakdown.viability,
-      verdict: result.verdict,
-      recommendations: result.recommendations.join('\n'),
-      competitors: result.competitors
-          .map((competitor) =>
-              '${competitor.name}|${competitor.similarity}|${competitor.rating}|${competitor.category}|${competitor.bm25}|${competitor.whyTerms.join(',')}|${competitor.stage}|${competitor.city}|${competitor.foundedYear ?? ''}|${competitor.description}|${competitor.localReviewCount}|${competitor.localReviewSentiment}')
-          .join('\n'),
-      painPoints: result.painPoints
-          .map((point) => '${point.aspect}|${point.mentions}|${point.share}')
-          .join('\n'),
-      confidenceLow: result.confidenceLow,
-      confidenceHigh: result.confidenceHigh,
-      stability: result.stability,
-      sensitivity: jsonEncode(result.sensitivity
-          .map((factor) => {
-                'name': factor.name,
-                'low': factor.low,
-                'high': factor.high,
-                'delta': factor.delta,
-                'detail': factor.detail,
-              })
-          .toList()),
-      themes: jsonEncode(result.themes
-          .map((theme) => {
-                'label': theme.label,
-                'mentions': theme.mentions,
-                'share': theme.share,
-                'representative': theme.representative,
-                'keywords': theme.keywords,
-              })
-          .toList()),
-      categoryReviewCount: result.categoryReviewCount,
-      negativeReviewCount: result.negativeReviewCount,
-      factorReasons: jsonEncode(result.factors
-          .map((factor) => {
-                'name': factor.name,
-                'score': factor.score,
-                'weight': factor.weight,
-                'reason': factor.reason,
-                'evidence': factor.evidence,
-              })
-          .toList()),
-      confidenceLevel: result.confidenceLevel,
-      bestFitCities: jsonEncode(result.bestFitCities
-          .map((city) => {
-                'city': city.city,
-                'state': city.state,
-                'score': city.score,
-                'demand': city.demand,
-                'competitor_count': city.competitorCount,
-                'ecosystem': city.ecosystem,
-                'audience_fit': city.audienceFit,
-                'talent': city.talent,
-                'reason': city.reason,
-              })
-          .toList()),
-      validationData: data.toJson(),
-    );
-    final backend = _backend;
-    if (backend != null &&
-        backend.isCloud &&
-        isCloudSignedIn &&
-        existing.cloudId != null) {
-      await backend.updateEvaluation(updated);
-    }
-    await repository.updateEvaluation(current, updated);
-    if (backend != null && backend.isCloud && isCloudSignedIn) {
-      await _syncCloudEvaluations();
-    } else {
-      notifyListeners();
-    }
   }
 
   Future<void> deleteEvaluation(int id) async {

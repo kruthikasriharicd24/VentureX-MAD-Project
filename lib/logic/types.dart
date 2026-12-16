@@ -12,7 +12,6 @@ class EvaluationInput {
   /// Optional v2 what-if levers. They never alter the stored base verdict.
   final double pricePoint;
   final String segment;
-  final int customerValidationYesCount;
 
   const EvaluationInput({
     required this.ideaName,
@@ -25,7 +24,6 @@ class EvaluationInput {
     this.selectedCity = '',
     this.pricePoint = 0,
     this.segment = '',
-    this.customerValidationYesCount = 0,
   });
 
   EvaluationInput copyWith({
@@ -39,7 +37,6 @@ class EvaluationInput {
     double? pricePoint,
     String? segment,
     String? selectedCity,
-    int? customerValidationYesCount,
   }) =>
       EvaluationInput(
         ideaName: ideaName ?? this.ideaName,
@@ -52,8 +49,6 @@ class EvaluationInput {
         selectedCity: selectedCity ?? this.selectedCity,
         pricePoint: pricePoint ?? this.pricePoint,
         segment: segment ?? this.segment,
-        customerValidationYesCount:
-            customerValidationYesCount ?? this.customerValidationYesCount,
       );
 }
 

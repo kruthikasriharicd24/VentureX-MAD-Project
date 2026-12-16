@@ -82,7 +82,6 @@ CREATE TABLE idea_evaluations (
   factor_reasons TEXT NOT NULL DEFAULT '',
   confidence_level TEXT NOT NULL DEFAULT 'Low',
   best_fit_cities TEXT NOT NULL DEFAULT '',
-  validation_data TEXT NOT NULL DEFAULT '{}',
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE INDEX idx_evaluations_user ON idea_evaluations(user_id);
@@ -122,4 +121,4 @@ CREATE TABLE IF NOT EXISTS app_metadata (
 -- v5 -> v6 stores category and negative review counts used in score explanations.
 -- v6 -> v7 stores the optional city selection and bundled dataset versions.
 -- v7 -> v8 stores area/readiness scores, factor reasons, confidence and city recommendations.
--- v8 -> v9 stores validation_data (market assumptions, unit economics and survey count).
+-- v8 -> v9 retains the database version for forward compatibility.

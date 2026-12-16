@@ -13,7 +13,6 @@ import 'package:venturex/data/models.dart';
 import 'package:venturex/data/repository.dart';
 import 'package:venturex/logic/sentiment.dart';
 import 'package:venturex/logic/types.dart';
-import 'package:venturex/logic/validation_tools.dart';
 
 class BackendException implements Exception {
   const BackendException(this.message);
@@ -550,7 +549,6 @@ class Backend {
           'budget': input.budget,
           'team_size': input.teamSize,
           'selected_city': input.selectedCity,
-          'validation_tools': const ValidationToolsData().toMap(),
         },
         'scores': {
           'market_demand': result.breakdown.marketDemand,
@@ -682,56 +680,6 @@ class Backend {
     }
   }
 
-  Future<void> updateEvaluation(EvaluationEntity item) async {
-    final client = _requireClient();
-    await _requireEntrepreneur();
-    final user = client.auth.currentUser;
-    final cloudId = item.cloudId;
-    if (user == null || cloudId == null || cloudId.isEmpty) {
-      throw const BackendException('Sign in to update this evaluation.');
-    }
-    try {
-      final rows = await client
-          .from('idea_evaluations')
-          .update({
-            'inputs': {
-              'problem_statement': item.problemStatement,
-              'target_audience': item.targetAudience,
-              'revenue_model': item.revenueModel,
-              'budget': item.budget,
-              'team_size': item.teamSize,
-              'selected_city': item.selectedCity,
-              'validation_tools': _decodeMap(item.validationData),
-            },
-            'scores': _evaluationScores(item),
-            'verdict': item.verdict,
-            'viability_score': item.viabilityScore.round(),
-            'confidence_low': item.confidenceLow.round(),
-            'confidence_high': item.confidenceHigh.round(),
-            'stability': item.stability,
-            'sensitivity': _decodeList(item.sensitivity),
-            'themes': _decodeList(item.themes),
-            'recommendations': item.recommendations
-                .split('\n')
-                .where((line) => line.trim().isNotEmpty)
-                .toList(),
-            'competitors': _parseCompetitors(item.competitors),
-            'pain_points': _parsePainPoints(item.painPoints),
-          })
-          .eq('id', cloudId)
-          .eq('user_id', user.id)
-          .select('id');
-      if (rows.isEmpty) {
-        throw const BackendException('Could not update this evaluation.');
-      }
-    } catch (e) {
-      if (e is BackendException) rethrow;
-      throw BackendException(
-        _cloudError(e, 'Could not update this evaluation.'),
-      );
-    }
-  }
-
   Future<String> restoreEvaluation(EvaluationEntity item) async {
     final client = _requireClient();
     await _requireEntrepreneur();
@@ -751,9 +699,21 @@ class Backend {
           'budget': item.budget,
           'team_size': item.teamSize,
           'selected_city': item.selectedCity,
-          'validation_tools': _decodeMap(item.validationData),
         },
-        'scores': _evaluationScores(item),
+        'scores': {
+          'market_demand': item.marketDemand,
+          'pain_point_gap': item.painPointGap,
+          'competition_saturation': item.competitionSaturation,
+          'feasibility': item.feasibility,
+          'area_fit': item.areaFit,
+          'founder_readiness': item.founderReadiness,
+          'viability': item.viabilityScore,
+          'category_review_count': item.categoryReviewCount,
+          'negative_review_count': item.negativeReviewCount,
+          'factor_reasons': _decodeList(item.factorReasons),
+          'confidence_level': item.confidenceLevel,
+          'best_fit_cities': _decodeList(item.bestFitCities),
+        },
         'verdict': item.verdict,
         'viability_score': item.viabilityScore.round(),
         'confidence_low': item.confidenceLow.round(),
@@ -786,30 +746,6 @@ class Backend {
     if (decoded is! List) return const [];
     return decoded.whereType<Map>().map(Map<String, dynamic>.from).toList();
   }
-
-  Map<String, dynamic> _decodeMap(String value) {
-    if (value.trim().isEmpty) return const {};
-    final decoded = jsonDecode(value);
-    if (decoded is! Map) {
-      throw const FormatException('Expected validation data to be an object.');
-    }
-    return Map<String, dynamic>.from(decoded);
-  }
-
-  Map<String, dynamic> _evaluationScores(EvaluationEntity item) => {
-        'market_demand': item.marketDemand,
-        'pain_point_gap': item.painPointGap,
-        'competition_saturation': item.competitionSaturation,
-        'feasibility': item.feasibility,
-        'area_fit': item.areaFit,
-        'founder_readiness': item.founderReadiness,
-        'viability': item.viabilityScore,
-        'category_review_count': item.categoryReviewCount,
-        'negative_review_count': item.negativeReviewCount,
-        'factor_reasons': _decodeList(item.factorReasons),
-        'confidence_level': item.confidenceLevel,
-        'best_fit_cities': _decodeList(item.bestFitCities),
-      };
 
   List<Map<String, dynamic>> _parseCompetitors(String value) =>
       value.split('\n').where((line) => line.trim().isNotEmpty).map((line) {
@@ -927,9 +863,6 @@ class Backend {
       bestFitCities: jsonEncode(scores['best_fit_cities'] is List
           ? scores['best_fit_cities']
           : const []),
-      validationData: jsonEncode(inputs['validation_tools'] is Map
-          ? inputs['validation_tools']
-          : const {}),
     );
   }
 

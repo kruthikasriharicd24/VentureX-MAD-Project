@@ -13,7 +13,6 @@ import 'package:venturex/logic/report.dart';
 import 'package:venturex/logic/types.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
-import 'package:venturex/ui/widgets/validation_tools_card.dart';
 
 Future<void> _share(BuildContext context, EvaluationEntity entity) async {
   try {
@@ -300,8 +299,6 @@ class ResultScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: VxSpacing.md),
-          ValidationToolsCard(evaluation: entity),
           const SizedBox(height: VxSpacing.md),
           _CompetitorCard(entity: entity),
           const SizedBox(height: VxSpacing.md),
@@ -851,7 +848,7 @@ class IdeaDetailScreen extends StatelessWidget {
           VxGradientButton(
             label: 'View result card',
             icon: Icons.speed,
-            onPressed: () => context.push(VxRoutes.ideaResult(evaluationId)),
+            onPressed: () => context.go(VxRoutes.ideaResult(evaluationId)),
           ),
           const SizedBox(height: VxSpacing.lg),
         ],

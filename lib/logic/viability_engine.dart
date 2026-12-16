@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:venturex/data/market_data.dart';
 import 'package:venturex/logic/area_fit.dart';
 import 'package:venturex/logic/types.dart';
-import 'package:venturex/logic/validation_tools.dart';
 
 /// Offline startup scoring. Dataset values are directional, not forecasts.
 class ViabilityEngine {
@@ -413,32 +412,24 @@ class ViabilityEngine {
           segmentTokens.intersection(audienceTokens).isNotEmpty ? 90.0 : 65.0;
       monetizationScore = monetizationScore * 0.90 + segmentFit * 0.10;
     }
-    final baseScore = 0.30 * budgetScore +
+    final score = 0.30 * budgetScore +
         0.20 * teamScore +
         0.25 * clarityScore +
         0.25 * monetizationScore;
-    final validationBonus =
-        ValidationToolsData.readinessBonusFor(input.customerValidationYesCount);
-    final score = (baseScore + validationBonus).clamp(0, 100).toDouble();
     final weakest = [
       ('budget', budgetScore),
       ('team', teamScore),
       ('problem detail', clarityScore),
       ('money-making plan', monetizationScore),
     ]..sort((a, b) => a.$2.compareTo(b.$2));
-    final readinessReason = weakest.first.$2 >= 75
+    final reason = weakest.first.$2 >= 75
         ? 'Your budget, team and money-making plan provide a good starting base.'
         : 'Your ${weakest.first.$1} is the main area to strengthen before launch.';
-    final reason = input.customerValidationYesCount == 0
-        ? readinessReason
-        : '$readinessReason You report that ${input.customerValidationYesCount} people said yes; this is an early signal, not proof of demand.';
-    final evidence = (0.35 +
-            (input.budget > 0 ? 0.10 : 0) +
-            (input.teamSize > 0 ? 0.10 : 0) +
-            (problemWords.length >= 5 ? 0.10 : 0) +
-            (revenueTokens.length >= 2 ? 0.10 : 0) +
-            ValidationToolsData.evidenceBonusFor(
-                input.customerValidationYesCount))
+    final evidence = (0.45 +
+            (input.budget > 0 ? 0.15 : 0) +
+            (input.teamSize > 0 ? 0.15 : 0) +
+            (problemWords.length >= 5 ? 0.15 : 0) +
+            (revenueTokens.length >= 2 ? 0.10 : 0))
         .clamp(0.0, 1.0)
         .toDouble();
     return _Readiness(
