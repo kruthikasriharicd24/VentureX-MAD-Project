@@ -586,6 +586,7 @@ class Backend {
           'revenue_model': input.revenueModel,
           'budget': input.budget,
           'team_size': input.teamSize,
+          'selected_city': input.selectedCity,
         },
         'scores': {
           'market_demand': result.breakdown.marketDemand,
@@ -704,6 +705,7 @@ class Backend {
           'revenue_model': item.revenueModel,
           'budget': item.budget,
           'team_size': item.teamSize,
+          'selected_city': item.selectedCity,
         },
         'scores': {
           'market_demand': item.marketDemand,
@@ -798,6 +800,7 @@ class Backend {
       revenueModel: str(inputs['revenue_model']),
       budget: dbl(inputs['budget']),
       teamSize: intOf(inputs['team_size']),
+      selectedCity: str(inputs['selected_city']),
       marketDemand: dbl(scores['market_demand']),
       painPointGap: dbl(scores['pain_point_gap']),
       competitionSaturation: dbl(scores['competition_saturation']),

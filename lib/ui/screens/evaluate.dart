@@ -26,6 +26,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
   final _revenueController = TextEditingController();
   final _budgetController = TextEditingController();
   final _teamController = TextEditingController();
+  final _cityController = TextEditingController();
 
   @override
   void dispose() {
@@ -35,6 +36,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
     _revenueController.dispose();
     _budgetController.dispose();
     _teamController.dispose();
+    _cityController.dispose();
     super.dispose();
   }
 
@@ -56,6 +58,9 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
     }
     if (_teamController.text != form.teamSize) {
       _teamController.text = form.teamSize;
+    }
+    if (_cityController.text != form.selectedCity) {
+      _cityController.text = form.selectedCity;
     }
   }
 
@@ -83,6 +88,7 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
             revenueModel: form.revenueModel.trim(),
             budget: double.tryParse(form.budget.trim()) ?? 0,
             teamSize: int.tryParse(form.teamSize.trim()) ?? 0,
+            selectedCity: form.selectedCity.trim(),
           );
     } catch (e, stackTrace) {
       debugPrint('========== EVALUATION ERROR ==========');
@@ -275,6 +281,16 @@ class _EvaluateScreenState extends State<EvaluateScreen> {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: VxSpacing.md),
+                      VxTextField(
+                        label: 'Your city (optional)',
+                        controller: _cityController,
+                        hint: 'Enter a city to include it in the comparison',
+                        prefixIcon: Icons.location_city_outlined,
+                        onChanged: (value) =>
+                            state.onField('selectedCity', value),
+                        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                       ),
                       if (state.submitError != null) ...[
                         const SizedBox(height: VxSpacing.md),

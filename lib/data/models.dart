@@ -192,6 +192,7 @@ class EvaluationEntity {
   final String revenueModel;
   final double budget;
   final int teamSize;
+  final String selectedCity;
   final double marketDemand;
   final double painPointGap;
   final double competitionSaturation;
@@ -221,6 +222,7 @@ class EvaluationEntity {
     required this.revenueModel,
     required this.budget,
     required this.teamSize,
+    this.selectedCity = '',
     required this.marketDemand,
     required this.painPointGap,
     required this.competitionSaturation,
@@ -258,6 +260,7 @@ class EvaluationEntity {
         revenueModel: revenueModel,
         budget: budget,
         teamSize: teamSize,
+        selectedCity: selectedCity,
         marketDemand: marketDemand,
         painPointGap: painPointGap,
         competitionSaturation: competitionSaturation,
@@ -289,6 +292,7 @@ class EvaluationEntity {
         revenueModel: map['revenue_model'] as String? ?? '',
         budget: (map['budget'] as num?)?.toDouble() ?? 0.0,
         teamSize: (map['team_size'] as num?)?.toInt() ?? 0,
+        selectedCity: map['selected_city'] as String? ?? '',
         marketDemand: (map['market_demand'] as num?)?.toDouble() ?? 0.0,
         painPointGap: (map['pain_point_gap'] as num?)?.toDouble() ?? 0.0,
         competitionSaturation:
@@ -322,6 +326,7 @@ class EvaluationEntity {
         'revenue_model': revenueModel,
         'budget': budget,
         'team_size': teamSize,
+        'selected_city': selectedCity,
         'market_demand': marketDemand,
         'pain_point_gap': painPointGap,
         'competition_saturation': competitionSaturation,
@@ -407,6 +412,7 @@ class IdeaFormState {
   final String revenueModel;
   final String budget;
   final String teamSize;
+  final String selectedCity;
 
   const IdeaFormState({
     this.ideaName = '',
@@ -416,6 +422,7 @@ class IdeaFormState {
     this.revenueModel = '',
     this.budget = '',
     this.teamSize = '',
+    this.selectedCity = '',
   });
 
   IdeaFormState copyWith({
@@ -426,6 +433,7 @@ class IdeaFormState {
     String? revenueModel,
     String? budget,
     String? teamSize,
+    String? selectedCity,
   }) =>
       IdeaFormState(
         ideaName: ideaName ?? this.ideaName,
@@ -435,6 +443,7 @@ class IdeaFormState {
         revenueModel: revenueModel ?? this.revenueModel,
         budget: budget ?? this.budget,
         teamSize: teamSize ?? this.teamSize,
+        selectedCity: selectedCity ?? this.selectedCity,
       );
 
   static const demo = IdeaFormState(

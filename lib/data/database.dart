@@ -17,12 +17,13 @@ import 'package:venturex/data/models.dart';
 /// schema, so it could never seed or authenticate correctly.
 /// Schema v4 adds synthetic-data labels; v5 maps local evaluations to cloud IDs;
 /// v6 persists reviewer evidence counts for plain-language score explanations.
+/// v7 stores the optional city selection and dataset version metadata.
 class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 6;
-  static const String schemaName = 'venturex_v6.sql';
+  static const int schemaVersion = 7;
+  static const String schemaName = 'venturex_v7.sql';
 
   Database? _db;
   String? _customPath;
@@ -102,6 +103,12 @@ class AppDatabase {
         cache_key TEXT PRIMARY KEY,
         payload TEXT NOT NULL,
         updated_at INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_metadata (
+        metadata_key TEXT PRIMARY KEY,
+        metadata_value TEXT NOT NULL
       )
     ''');
   }
@@ -188,6 +195,7 @@ class AppDatabase {
         revenue_model TEXT,
         budget REAL,
         team_size INTEGER,
+        selected_city TEXT NOT NULL DEFAULT '',
         market_demand REAL,
         pain_point_gap REAL,
         competition_saturation REAL,
@@ -260,6 +268,10 @@ class AppDatabase {
           'ALTER TABLE idea_evaluations ADD COLUMN category_review_count INTEGER NOT NULL DEFAULT -1');
       await db.execute(
           'ALTER TABLE idea_evaluations ADD COLUMN negative_review_count INTEGER NOT NULL DEFAULT -1');
+    }
+    if (oldVersion < 7) {
+      await db.execute(
+          "ALTER TABLE idea_evaluations ADD COLUMN selected_city TEXT NOT NULL DEFAULT ''");
     }
     // Older builds could set the schema version before every auxiliary object
     // existed. The repair is idempotent, so it always runs on upgrade.
@@ -340,6 +352,25 @@ class AppDatabase {
 
   Future<T> transaction<T>(Future<T> Function(DatabaseExecutor tx) action) =>
       db.transaction(action);
+
+  Future<String?> metadata(String key) async {
+    final rows = await db.query(
+      'app_metadata',
+      columns: ['metadata_value'],
+      where: 'metadata_key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['metadata_value'] as String?;
+  }
+
+  Future<void> setMetadata(String key, String value) async {
+    await db.insert(
+      'app_metadata',
+      {'metadata_key': key, 'metadata_value': value},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
 
   // ---------- users ----------
 

@@ -6,6 +6,8 @@ import 'package:venturex/core/hash.dart';
 import 'package:venturex/core/secure_session.dart';
 import 'package:venturex/core/validator.dart';
 import 'package:venturex/data/database.dart';
+import 'package:venturex/data/market_data.dart';
+import 'package:venturex/data/city_market_data.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/data/seed.dart';
 import 'package:venturex/logic/sentiment.dart';
@@ -48,6 +50,9 @@ class AppRepository {
   Future<void> initialize() async {
     await _db.open();
     await SeedData.seed(_db);
+    await _db.setMetadata('market_data_version', MarketData.version);
+    await _db.setMetadata(
+        'city_market_data_version', CityMarketDataSet.version);
     // Keystore reads can block on a locked device; never let a background
     // security handshake keep the branded splash on screen indefinitely.
     currentUserId.value = await _session.readUserId().timeout(
@@ -334,6 +339,7 @@ class AppRepository {
       revenueModel: Validator.sanitize(input.revenueModel),
       budget: input.budget,
       teamSize: input.teamSize,
+      selectedCity: input.selectedCity,
       marketDemand: result.breakdown.marketDemand,
       painPointGap: result.breakdown.painPointGap,
       competitionSaturation: result.breakdown.competitionSaturation,

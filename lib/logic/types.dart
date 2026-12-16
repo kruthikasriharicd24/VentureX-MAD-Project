@@ -7,6 +7,7 @@ class EvaluationInput {
   final String revenueModel;
   final double budget;
   final int teamSize;
+  final String selectedCity;
 
   /// Optional v2 what-if levers. They never alter the stored base verdict.
   final double pricePoint;
@@ -20,6 +21,7 @@ class EvaluationInput {
     required this.revenueModel,
     required this.budget,
     required this.teamSize,
+    this.selectedCity = '',
     this.pricePoint = 0,
     this.segment = '',
   });
@@ -34,6 +36,7 @@ class EvaluationInput {
     int? teamSize,
     double? pricePoint,
     String? segment,
+    String? selectedCity,
   }) =>
       EvaluationInput(
         ideaName: ideaName ?? this.ideaName,
@@ -43,6 +46,7 @@ class EvaluationInput {
         revenueModel: revenueModel ?? this.revenueModel,
         budget: budget ?? this.budget,
         teamSize: teamSize ?? this.teamSize,
+        selectedCity: selectedCity ?? this.selectedCity,
         pricePoint: pricePoint ?? this.pricePoint,
         segment: segment ?? this.segment,
       );
@@ -147,8 +151,20 @@ class MonthlySentiment {
     required this.reviewCount,
   });
 
-  String get shortLabel =>
-      '${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month.month - 1]} ${month.year % 100}';
+  String get shortLabel => '${const [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec'
+      ][month.month - 1]} ${month.year % 100}';
 }
 
 /// Result of a live what-if projection. The saved verdict never changes.

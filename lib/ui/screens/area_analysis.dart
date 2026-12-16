@@ -7,6 +7,7 @@ import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/logic/area_analysis.dart';
+import 'package:venturex/logic/area_fit.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/discovery_state.dart';
 
@@ -32,6 +33,7 @@ class _AreaAnalysisScreenState extends State<AreaAnalysisScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.evaluationId != null) return;
       final state = context.read<DiscoveryState>();
       if (state.areaIdeas.isEmpty) state.loadAreaEvidence();
     });
@@ -60,8 +62,23 @@ class _AreaAnalysisScreenState extends State<AreaAnalysisScreen> {
         ? null
         : app.evaluation(widget.evaluationId!);
     final citySignals = evaluation == null
-        ? const <AreaIdeaSignal>[]
-        : AreaIdeaAnalyzer.compareIndiaCities(evaluation, state.areaIdeas);
+        ? <CityFitSignal>[]
+        : AreaFitEngine.rankCities(
+            category: evaluation.category,
+            targetAudience: evaluation.targetAudience,
+            selectedCity: evaluation.selectedCity,
+          );
+    final selectedCity = evaluation == null
+        ? null
+        : AreaFitEngine.scoreCity(
+            city: evaluation.selectedCity,
+            category: evaluation.category,
+            targetAudience: evaluation.targetAudience,
+          );
+    if (selectedCity != null &&
+        !citySignals.any((signal) => signal.city == selectedCity.city)) {
+      citySignals.add(selectedCity);
+    }
     final all = analysis.areas;
     final countries = _values(all, (area) => area.country);
     final states = _values(
@@ -86,7 +103,7 @@ class _AreaAnalysisScreenState extends State<AreaAnalysisScreen> {
         (selectable.length < 2 ? null : selectable[1]);
 
     return VxRefreshable(
-      onRefresh: state.loadAreaEvidence,
+      onRefresh: evaluation == null ? state.loadAreaEvidence : () async {},
       child: ListView(
         padding: const EdgeInsets.all(VxTokens.spaceMd),
         children: [
@@ -104,34 +121,27 @@ class _AreaAnalysisScreenState extends State<AreaAnalysisScreen> {
                         : 'Suggested regions',
                     subtitle: evaluation == null
                         ? 'Compare published startup activity and reviews by location. This workspace data is not an official market-size estimate.'
-                        : 'Regions are suggested automatically from published ideas and reviews. No location details are needed from you.',
+                        : 'Offline estimates suggest the strongest city matches for your idea and audience.',
                     child: VxSentimentPill(
-                      label: state.isCloud
-                          ? '${all.length} AREAS'
-                          : 'SUPABASE SETUP REQUIRED',
-                      icon: state.isCloud
-                          ? Icons.public_outlined
-                          : Icons.cloud_off_outlined,
+                      label: evaluation != null
+                          ? 'OFFLINE CITY ESTIMATES'
+                          : state.isCloud
+                              ? '${all.length} AREAS'
+                              : 'SUPABASE SETUP REQUIRED',
+                      icon: evaluation != null
+                          ? Icons.offline_bolt_outlined
+                          : state.isCloud
+                              ? Icons.public_outlined
+                              : Icons.cloud_off_outlined,
                       color: VxTokens.onBrand(context),
                     ),
                   ),
                   if (widget.evaluationId != null) ...[
                     const SizedBox(height: VxTokens.spaceMd),
-                    if (state.areaLoading && state.areaIdeas.isEmpty)
-                      const SizedBox(
-                        height: 220,
-                        child: VxShimmer(width: double.infinity, height: 220),
-                      )
-                    else if (state.areaError != null && state.areaIdeas.isEmpty)
-                      VxErrorState(
-                        message: state.areaError!,
-                        onRetry: state.loadAreaEvidence,
-                      )
-                    else
-                      _IdeaCityComparison(
-                        evaluation: evaluation,
-                        signals: citySignals,
-                      ),
+                    _IdeaCityComparison(
+                      evaluation: evaluation,
+                      signals: citySignals,
+                    ),
                   ],
                   if (widget.evaluationId == null) ...[
                     const SizedBox(height: VxTokens.spaceLg),
@@ -371,18 +381,60 @@ class _IdeaCityComparison extends StatefulWidget {
   });
 
   final EvaluationEntity? evaluation;
-  final List<AreaIdeaSignal> signals;
+  final List<CityFitSignal> signals;
 
   @override
   State<_IdeaCityComparison> createState() => _IdeaCityComparisonState();
 }
 
 class _IdeaCityComparisonState extends State<_IdeaCityComparison> {
+  String? _firstCity;
+  String? _secondCity;
+  String? _thirdCity;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeSelection();
+  }
+
+  @override
+  void didUpdateWidget(covariant _IdeaCityComparison oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.evaluation?.id != widget.evaluation?.id ||
+        oldWidget.signals.length != widget.signals.length) {
+      _initializeSelection();
+    }
+  }
+
+  void _initializeSelection() {
+    final selected = widget.signals.where((signal) => signal.isSelected);
+    final ranked = widget.signals.take(3).map((signal) => signal.city).toList();
+    final preferredCity = selected.isEmpty ? null : selected.first.city;
+    _firstCity = preferredCity ?? (ranked.isEmpty ? null : ranked.first);
+    final alternatives = ranked.where((city) => city != _firstCity);
+    _secondCity = alternatives.isEmpty ? null : alternatives.first;
+    _thirdCity = null;
+  }
+
+  CityFitSignal? _signalFor(String? city) {
+    if (city == null) return null;
+    for (final signal in widget.signals) {
+      if (signal.city == city) return signal;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final evaluation = widget.evaluation;
-    final selected =
-        widget.signals.where((signal) => signal.score != null).take(3).toList();
+    final recommendations = widget.signals.take(3).toList();
+    final selected = [
+      _signalFor(_firstCity),
+      _signalFor(_secondCity),
+      _signalFor(_thirdCity),
+    ].whereType<CityFitSignal>().toList();
+    final options = widget.signals.map((signal) => signal.city).toList();
 
     return VxTonalCard(
       child: Column(
@@ -394,7 +446,7 @@ class _IdeaCityComparisonState extends State<_IdeaCityComparison> {
                 : 'Where your idea may fit best',
             subtitle: evaluation == null
                 ? 'This saved evaluation could not be found.'
-                : 'Ranked automatically from published ideas and reviews. These are early signals, not a promise of success.',
+                : 'Offline estimates combine category demand, audience fit and local startup support.',
             icon: Icons.location_city_outlined,
           ),
           if (evaluation != null) ...[
@@ -404,18 +456,110 @@ class _IdeaCityComparisonState extends State<_IdeaCityComparison> {
               style: Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: VxTokens.spaceSm),
-            if (selected.isEmpty)
-              const VxEmptyState(
-                title: 'Not enough published feedback yet',
-                message:
-                    'There is not enough city-level feedback in this category to suggest a region. You do not need to enter a location.',
-              )
-            else ...[
-              Text(
-                'The first location is the strongest match in the records available. Other locations are shown for comparison.',
-                style: Theme.of(context).textTheme.bodySmall,
+            for (var index = 0; index < recommendations.length; index++)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: VxTokens.spaceXs,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      index == 0
+                          ? Icons.place_outlined
+                          : Icons.location_city_outlined,
+                      size: 18,
+                      color: VxTokens.primary(context),
+                    ),
+                    const SizedBox(width: VxTokens.spaceSm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${index + 1}. ${recommendations[index].label}',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          Text(
+                            recommendations[index].reason,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      '${recommendations[index].score.round()}',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color: VxTokens.primary(context),
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: VxTokens.spaceSm),
+            if (evaluation.selectedCity.isNotEmpty &&
+                !recommendations.any((signal) => signal.isSelected))
+              Padding(
+                padding: const EdgeInsets.only(top: VxTokens.spaceXs),
+                child: Text(
+                  'Your city is not in the top three; it is still available to compare below.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            const SizedBox(height: VxTokens.spaceSm),
+            Text(
+              'Compare two or three locations side by side.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 700 ? 3 : 1;
+                final width = columns == 1
+                    ? constraints.maxWidth
+                    : (constraints.maxWidth -
+                            VxTokens.spaceSm * (columns - 1)) /
+                        columns;
+                return Wrap(
+                  spacing: VxTokens.spaceSm,
+                  runSpacing: VxTokens.spaceSm,
+                  children: [
+                    SizedBox(
+                      width: width,
+                      child: _cityPicker(
+                        label: 'First city',
+                        value: _firstCity,
+                        options: options,
+                        onChanged: (value) =>
+                            setState(() => _firstCity = value),
+                      ),
+                    ),
+                    SizedBox(
+                      width: width,
+                      child: _cityPicker(
+                        label: 'Second city',
+                        value: _secondCity,
+                        options: options,
+                        onChanged: (value) =>
+                            setState(() => _secondCity = value),
+                      ),
+                    ),
+                    SizedBox(
+                      width: width,
+                      child: _cityPicker(
+                        label: 'Third city (optional)',
+                        value: _thirdCity,
+                        options: options,
+                        optional: true,
+                        onChanged: (value) =>
+                            setState(() => _thirdCity = value),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: VxTokens.spaceSm),
+            if (selected.isNotEmpty)
               LayoutBuilder(
                 builder: (context, constraints) {
                   final columns = constraints.maxWidth >= 700
@@ -435,22 +579,53 @@ class _IdeaCityComparisonState extends State<_IdeaCityComparison> {
                           width: width,
                           child: _cityCard(
                             signal,
-                            isStrongest: signal.key == selected.first.key,
+                            isStrongest: signal.city ==
+                                (recommendations.isEmpty
+                                    ? ''
+                                    : recommendations.first.city),
                           ),
                         ),
                     ],
                   );
                 },
               ),
-            ],
           ],
         ],
       ),
     );
   }
 
-  Widget _cityCard(AreaIdeaSignal signal, {required bool isStrongest}) {
-    final score = signal.score;
+  Widget _cityPicker({
+    required String label,
+    required String? value,
+    required List<String> options,
+    required ValueChanged<String?> onChanged,
+    bool optional = false,
+  }) {
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+      items: [
+        if (optional)
+          const DropdownMenuItem<String>(
+            value: null,
+            child: Text('No third city'),
+          ),
+        for (final city in options)
+          DropdownMenuItem(
+            value: city,
+            child: Text(city, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: onChanged,
+    );
+  }
+
+  Widget _cityCard(CityFitSignal signal, {required bool isStrongest}) {
     return VxTonalCard(
       color: isStrongest
           ? Theme.of(context).colorScheme.surfaceContainerHighest
@@ -473,31 +648,35 @@ class _IdeaCityComparisonState extends State<_IdeaCityComparison> {
           ),
           const SizedBox(height: VxTokens.spaceSm),
           Text(
-            score == null
-                ? 'Not enough review evidence to score this city'
-                : '${score.round()} / 100 early signal',
+            '${signal.score.round()} / 100 area fit',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: score == null
-                      ? VxTokens.muted(context)
-                      : VxTokens.primary(context),
+                  color: VxTokens.primary(context),
                   fontWeight: FontWeight.w800,
                 ),
           ),
           const SizedBox(height: VxTokens.spaceSm),
-          _CityMetric(label: 'Published ideas', value: '${signal.ideaCount}'),
+          _CityMetric(label: 'Category demand', value: '${signal.demand}/100'),
           _CityMetric(
-              label: 'Community reviews', value: '${signal.reviewCount}'),
+              label: 'Listed competitors', value: '${signal.competitorCount}'),
           _CityMetric(
-            label: 'Average rating',
-            value: signal.averageRating == null
-                ? 'Unavailable'
-                : '${signal.averageRating!.toStringAsFixed(1)} / 5',
-          ),
+              label: 'Startup ecosystem', value: '${signal.ecosystem}/100'),
+          _CityMetric(
+              label: 'Audience fit', value: '${signal.audienceFit}/100'),
+          _CityMetric(
+              label: 'Talent availability', value: '${signal.talent}/100'),
           const SizedBox(height: VxTokens.spaceSm),
           Text(
-            'This score reflects available reviews and how similar local ideas are. It is not a measure of total market size.',
+            signal.reason,
             style: Theme.of(context).textTheme.bodySmall,
           ),
+          if (!signal.hasBundledEvidence)
+            Padding(
+              padding: const EdgeInsets.only(top: VxTokens.spaceXs),
+              child: Text(
+                'City-specific data is not in the offline dataset; neutral estimates are used.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
         ],
       ),
     );

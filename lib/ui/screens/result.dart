@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -9,11 +7,10 @@ import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/pdf_report.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/data/models.dart';
-import 'package:venturex/logic/area_analysis.dart';
+import 'package:venturex/logic/area_fit.dart';
 import 'package:venturex/logic/aspects.dart';
 import 'package:venturex/logic/report.dart';
 import 'package:venturex/state/app_state.dart';
-import 'package:venturex/state/discovery_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
 
 Future<void> _share(BuildContext context, EvaluationEntity entity) async {
@@ -341,36 +338,23 @@ class ResultScreen extends StatelessWidget {
   }
 }
 
-class _IdeaRegionRecommendation extends StatefulWidget {
+class _IdeaRegionRecommendation extends StatelessWidget {
   const _IdeaRegionRecommendation({required this.evaluation});
 
   final EvaluationEntity evaluation;
 
   @override
-  State<_IdeaRegionRecommendation> createState() =>
-      _IdeaRegionRecommendationState();
-}
-
-class _IdeaRegionRecommendationState extends State<_IdeaRegionRecommendation> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final discovery = context.read<DiscoveryState>();
-      if (discovery.areaIdeas.isEmpty && !discovery.areaLoading) {
-        unawaited(discovery.loadAreaEvidence());
-      }
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final discovery = context.watch<DiscoveryState>();
-    final regions = AreaIdeaAnalyzer.compareIndiaCities(
-      widget.evaluation,
-      discovery.areaIdeas,
-    ).where((signal) => signal.score != null).take(3).toList();
+    final regions = AreaFitEngine.rankCities(
+      category: evaluation.category,
+      targetAudience: evaluation.targetAudience,
+      selectedCity: evaluation.selectedCity,
+    ).take(3).toList();
+    final selectedCity = AreaFitEngine.scoreCity(
+      city: evaluation.selectedCity,
+      category: evaluation.category,
+      targetAudience: evaluation.targetAudience,
+    );
 
     return VxTonalCard(
       child: Column(
@@ -378,36 +362,13 @@ class _IdeaRegionRecommendationState extends State<_IdeaRegionRecommendation> {
         children: [
           const VxSectionHeader(
             title: 'Where your idea may fit best',
-            subtitle:
-                'Suggested automatically from published ideas and reviews',
+            subtitle: 'Suggested from bundled offline city estimates',
             icon: Icons.location_on_outlined,
           ),
           const SizedBox(height: VxSpacing.sm),
-          if (discovery.areaLoading && discovery.areaIdeas.isEmpty)
-            const LinearProgressIndicator()
-          else if (discovery.areaError != null && discovery.areaIdeas.isEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Could not load location data: ${discovery.areaError}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                TextButton.icon(
-                  onPressed: () => unawaited(discovery.loadAreaEvidence()),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Try again'),
-                ),
-              ],
-            )
-          else if (regions.isEmpty)
+          if (regions.isNotEmpty) ...[
             Text(
-              'There is not enough published city feedback in this category to suggest a region yet. You do not need to enter a location.',
-              style: Theme.of(context).textTheme.bodySmall,
-            )
-          else ...[
-            Text(
-              'These are the strongest matches in the available records, not a guarantee of success.',
+              'These are estimated city matches, not a guarantee of success.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: VxSpacing.sm),
@@ -431,20 +392,29 @@ class _IdeaRegionRecommendationState extends State<_IdeaRegionRecommendation> {
                             style: Theme.of(context).textTheme.titleSmall,
                           ),
                           Text(
-                            '${regions[index].ideaCount} published ideas · ${regions[index].reviewCount} reviews',
+                            regions[index].reason,
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
                       ),
                     ),
                     Text(
-                      '${regions[index].score!.round()}/100',
+                      '${regions[index].score.round()}/100',
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                             color: VxTokens.primary(context),
                             fontWeight: FontWeight.w700,
                           ),
                     ),
                   ],
+                ),
+              ),
+            if (selectedCity != null &&
+                !regions.any((signal) => signal.city == selectedCity.city))
+              Padding(
+                padding: const EdgeInsets.only(top: VxSpacing.xs),
+                child: Text(
+                  'Your city: ${selectedCity.label} · ${selectedCity.score.round()}/100. ${selectedCity.reason}',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
           ],

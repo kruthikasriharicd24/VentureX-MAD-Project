@@ -738,6 +738,7 @@ class AppState extends ChangeNotifier {
     required String revenueModel,
     required double budget,
     required int teamSize,
+    String selectedCity = '',
   }) async {
     final current = user;
     if (current == null) return null;
@@ -749,6 +750,7 @@ class AppState extends ChangeNotifier {
       revenueModel: revenueModel,
       budget: budget,
       teamSize: teamSize,
+      selectedCity: selectedCity,
     );
     final backend = _backend;
     var scoringCompanies = const <CompanyEntity>[];
