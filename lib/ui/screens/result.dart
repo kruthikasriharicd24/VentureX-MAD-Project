@@ -335,18 +335,6 @@ class ResultScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: VxSpacing.lg),
-          OutlinedButton.icon(
-            onPressed: () => context.push(
-              '${VxRoutes.areas}?evaluationId=$evaluationId',
-            ),
-            icon: const Icon(Icons.location_city_outlined),
-            label: const Text('View city recommendations'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              foregroundColor: VxColors.primary,
-            ),
-          ),
-          const SizedBox(height: VxSpacing.lg),
         ],
       ),
     );

@@ -69,6 +69,17 @@ void main() {
     expect(find.byType(ResultScreen), findsOneWidget);
     expect(find.text('This evaluation is no longer available.'), findsNothing);
     expect(app.evaluation(1), isNotNull);
+    await tester.drag(
+      find.byType(Scrollable).first,
+      const Offset(0, -5000),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('View city recommendations'), findsNothing);
+    await tester.drag(
+      find.byType(Scrollable).first,
+      const Offset(0, 5000),
+    );
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Full details'),
       300,
