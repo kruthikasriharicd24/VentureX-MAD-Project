@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/core/validator.dart';
+import 'package:venturex/state/app_state.dart';
 import 'package:venturex/state/discovery_state.dart';
 
 /// Structured feedback: rating, strengths, weaknesses and a suggestion.
@@ -31,7 +32,11 @@ class _StartupReviewScreenState extends State<StartupReviewScreen> {
   @override
   void dispose() {
     for (final controller in [
-      _title, _body, _suggestion, _strengthInput, _weaknessInput,
+      _title,
+      _body,
+      _suggestion,
+      _strengthInput,
+      _weaknessInput,
     ]) {
       controller.dispose();
     }
@@ -69,6 +74,27 @@ class _StartupReviewScreenState extends State<StartupReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<DiscoveryState>();
+    final app = context.watch<AppState>();
+    if (!app.isReviewer) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Reviewer feedback'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.go(VxRoutes.startupDetail(widget.ideaId)),
+          ),
+        ),
+        body: Center(
+          child: VxEmptyState(
+            title: 'Reviewer account required',
+            message:
+                'Structured reviews are submitted by Reviewer accounts. This action is also enforced by database policies.',
+            actionLabel: 'Back to idea',
+            onAction: () => context.go(VxRoutes.startupDetail(widget.ideaId)),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Write a review'),
@@ -116,8 +142,7 @@ class _StartupReviewScreenState extends State<StartupReviewScreen> {
                               color: VxColors.star,
                               size: 32,
                             ),
-                            onPressed: () =>
-                                setState(() => _rating = value),
+                            onPressed: () => setState(() => _rating = value),
                           ),
                       ],
                     ),

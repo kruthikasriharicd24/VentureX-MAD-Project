@@ -44,7 +44,8 @@ class AnalyticsCoordinator {
     await _settings.markAnalyticsUpdated(DateTime.now());
   }
 
-  static Future<Map<String, Object?>> buildSnapshot(AppDatabase database) async {
+  static Future<Map<String, Object?>> buildSnapshot(
+      AppDatabase database) async {
     final companies = await database.allCompanies();
     final reviews = await database.allReviews();
     final trends = <String, double>{};
@@ -57,7 +58,7 @@ class AnalyticsCoordinator {
           reviews.where((r) => ids.contains(r.companyId)).toList();
       if (categoryReviews.isEmpty) continue;
       trends[category] = categoryReviews.fold<double>(
-            0, (sum, review) => sum + review.sentimentScore) /
+              0, (sum, review) => sum + review.sentimentScore) /
           categoryReviews.length;
     }
     final monthly = MonthlyTrendAnalyzer.analyze(reviews);
@@ -100,8 +101,13 @@ void analyticsCallbackDispatcher() {
         DateTime.now().millisecondsSinceEpoch,
       );
       return true;
-    } catch (_) {
-      return false;
+    } catch (error) {
+      // Returning `false` asks WorkManager to retry immediately, which used to
+      // hammer SQLite with a concurrent `open()` while the UI isolate was still
+      // creating the schema. The cache is optional: skip this run and let the
+      // next scheduled one (or a foreground refresh) do the work.
+      debugPrint('Analytics cache skipped: $error');
+      return true;
     }
   });
 }

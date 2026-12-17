@@ -3,18 +3,36 @@
 class Validator {
   Validator._();
 
-  static final RegExp emailRegex = RegExp(r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$');
+  static final RegExp emailRegex =
+      RegExp(r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$');
   static final RegExp nameRegex = RegExp(r"^[A-Za-z][A-Za-z .'-]{1,49}$");
-  static final RegExp companyNameRegex = RegExp(r"^[A-Za-z0-9][A-Za-z0-9 .&'()-]{1,58}$");
+  static final RegExp companyNameRegex =
+      RegExp(r"^[A-Za-z0-9][A-Za-z0-9 .&'()-]{1,58}$");
   static final RegExp websiteRegex = RegExp(
       r'^(https?://)?(www\.)?[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(:[0-9]{2,5})?(/[A-Za-z0-9._~/?#&=%+-]*)?$');
   static final RegExp wordsRegex = RegExp(r'[a-z]+');
 
   static const Set<String> _profanity = {
-    'shit', 'fuck', 'bullshit', 'idiot', 'stupid', 'damn', 'crap'
+    'shit',
+    'fuck',
+    'bullshit',
+    'idiot',
+    'stupid',
+    'damn',
+    'crap'
   };
   static const Set<String> _spamStopWords = {
-    'the', 'and', 'is', 'are', 'this', 'that', 'with', 'for', 'very', 'really', 'just'
+    'the',
+    'and',
+    'is',
+    'are',
+    'this',
+    'that',
+    'with',
+    'for',
+    'very',
+    'really',
+    'just'
   };
 
   /// Removes control characters, collapses repeated spaces/tabs and trims.
@@ -36,10 +54,16 @@ class Validator {
   }
 
   static String? password(String value) {
-    if (value.length < 8) return 'Use at least 8 characters';
-    if (!value.contains(RegExp(r'[A-Za-z]'))) return 'Include at least one letter';
+    if (value.length < 8) {
+      return 'Use at least 8 characters';
+    }
+    if (!value.contains(RegExp(r'[A-Za-z]'))) {
+      return 'Include at least one letter';
+    }
     if (!value.contains(RegExp(r'[0-9]'))) return 'Include at least one digit';
-    if (value.length > 64) return 'Password is too long';
+    if (value.length > 64) {
+      return 'Password is too long';
+    }
     return null;
   }
 
@@ -53,8 +77,46 @@ class Validator {
 
   static String? displayName(String value) {
     final clean = sanitize(value);
-    if (clean.length < 2 || clean.length > 50) return 'Name must be 2-50 characters';
+    if (clean.length < 2 || clean.length > 50) {
+      return 'Name must be 2-50 characters';
+    }
     if (!nameRegex.hasMatch(clean)) return 'Use letters only';
+    return null;
+  }
+
+  static String? role(String value) {
+    final v = value.trim().toLowerCase();
+    if (v.isEmpty) {
+      return 'Select a role';
+    }
+    if (v != 'entrepreneur' && v != 'reviewer') {
+      return 'Select a valid role';
+    }
+    return null;
+  }
+
+  static String? locationField(String value, String label) {
+    final clean = sanitize(value);
+    if (clean.isEmpty) return '$label is required';
+    if (clean.length < 2) {
+      return '$label is too short';
+    }
+    if (clean.length > 60) {
+      return '$label is too long';
+    }
+    return null;
+  }
+
+  static String? phone(String value) {
+    final clean = sanitize(value);
+    if (clean.isEmpty) return 'Phone number is required';
+    final digits = clean.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length < 8 || digits.length > 15) {
+      return 'Enter a valid phone number';
+    }
+    if (!RegExp(r'^[0-9+()\- ]+$').hasMatch(clean)) {
+      return 'Phone number contains invalid characters';
+    }
     return null;
   }
 
@@ -63,8 +125,12 @@ class Validator {
 
   static String? reviewText(String value) {
     final clean = sanitize(value);
-    if (clean.length < 20) return 'Write at least 20 characters (${clean.length}/20)';
-    if (clean.length > 500) return 'Keep it under 500 characters (${clean.length}/500)';
+    if (clean.length < 20) {
+      return 'Write at least 20 characters (${clean.length}/20)';
+    }
+    if (clean.length > 500) {
+      return 'Keep it under 500 characters (${clean.length}/500)';
+    }
     if (isProfanityOnly(clean)) return 'Please write constructive feedback';
     if (isSpam(clean)) return 'Repetitive text looks like spam';
     return null;
@@ -79,8 +145,12 @@ class Validator {
 
   static String? companyName(String value) {
     final clean = sanitize(value);
-    if (clean.length < 2 || clean.length > 60) return 'Company name must be 2-60 characters';
-    if (!companyNameRegex.hasMatch(clean)) return 'Use letters, numbers and basic punctuation';
+    if (clean.length < 2 || clean.length > 60) {
+      return 'Company name must be 2-60 characters';
+    }
+    if (!companyNameRegex.hasMatch(clean)) {
+      return 'Use letters, numbers and basic punctuation';
+    }
     return null;
   }
 
@@ -94,7 +164,9 @@ class Validator {
 
   static String? description(String value) {
     final clean = sanitize(value);
-    if (clean.length < 20) return 'Describe the company in at least 20 characters';
+    if (clean.length < 20) {
+      return 'Describe the company in at least 20 characters';
+    }
     if (clean.length > 600) return 'Keep the description under 600 characters';
     return null;
   }
@@ -120,12 +192,17 @@ class Validator {
 
   static String? problemStatement(String value) {
     final clean = sanitize(value);
-    if (clean.length < 30) return 'Describe the problem in at least 30 characters (${clean.length}/30)';
-    if (clean.length > 600) return 'Keep the problem statement under 600 characters (${clean.length}/600)';
+    if (clean.length < 30) {
+      return 'Describe the problem in at least 30 characters (${clean.length}/30)';
+    }
+    if (clean.length > 600) {
+      return 'Keep the problem statement under 600 characters (${clean.length}/600)';
+    }
     return null;
   }
 
-  static String? shortField(String value, String label, {int min = 2, int max = 120}) {
+  static String? shortField(String value, String label,
+      {int min = 2, int max = 120}) {
     final clean = sanitize(value);
     if (clean.length < min) return '$label must be at least $min characters';
     if (clean.length > max) return '$label must be at most $max characters';
@@ -133,13 +210,19 @@ class Validator {
   }
 
   static bool isProfanityOnly(String text) {
-    final words = wordsRegex.allMatches(text.toLowerCase()).map((m) => m.group(0)!).toList();
+    final words = wordsRegex
+        .allMatches(text.toLowerCase())
+        .map((m) => m.group(0)!)
+        .toList();
     if (words.isEmpty) return true;
     return words.every(_profanity.contains);
   }
 
   static bool isSpam(String text) {
-    final words = wordsRegex.allMatches(text.toLowerCase()).map((m) => m.group(0)!).toList();
+    final words = wordsRegex
+        .allMatches(text.toLowerCase())
+        .map((m) => m.group(0)!)
+        .toList();
     if (words.length < 8) return false;
     final meaningful = words.where((w) => !_spamStopWords.contains(w)).toList();
     if (meaningful.isEmpty) return false;

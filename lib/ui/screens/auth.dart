@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -23,7 +23,12 @@ class _AuthScreenState extends State<AuthScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
+  final _countryController = TextEditingController();
+  final _stateController = TextEditingController();
+  final _cityController = TextEditingController();
+  final _phoneController = TextEditingController();
   final Set<String> _touched = {};
+  String _role = 'entrepreneur';
   bool _obscure = true;
   bool _loading = false;
   String? _submitError;
@@ -35,6 +40,10 @@ class _AuthScreenState extends State<AuthScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
+    _countryController.dispose();
+    _stateController.dispose();
+    _cityController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -52,6 +61,16 @@ class _AuthScreenState extends State<AuthScreen> {
           _passwordController.text,
           _confirmController.text,
         );
+      case 'role':
+        return Validator.role(_role);
+      case 'country':
+        return Validator.locationField(_countryController.text, 'Country');
+      case 'state':
+        return Validator.locationField(_stateController.text, 'State/Region');
+      case 'city':
+        return Validator.locationField(_cityController.text, 'City');
+      case 'phone':
+        return Validator.phone(_phoneController.text);
       default:
         return null;
     }
@@ -65,7 +84,15 @@ class _AuthScreenState extends State<AuthScreen> {
     final fields = <String>[
       'email',
       'password',
-      if (widget.isRegister) ...['name', 'confirm'],
+      if (widget.isRegister) ...[
+        'name',
+        'confirm',
+        'role',
+        'country',
+        'state',
+        'city',
+        'phone'
+      ],
     ];
     setState(() {
       _touched.addAll(fields);
@@ -73,7 +100,8 @@ class _AuthScreenState extends State<AuthScreen> {
       _notice = null;
     });
     if (fields.any((field) => _error(field) != null)) {
-      setState(() => _submitError = 'Check the highlighted fields and try again.');
+      setState(
+          () => _submitError = 'Check the highlighted fields and try again.');
       return;
     }
     setState(() => _loading = true);
@@ -82,14 +110,20 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       attempt = widget.isRegister
           ? await app.register(
-              _nameController.text,
-              _emailController.text,
-              _passwordController.text,
+              name: _nameController.text,
+              email: _emailController.text,
+              password: _passwordController.text,
+              confirmPassword: _confirmController.text,
+              role: _role,
+              country: _countryController.text,
+              stateRegion: _stateController.text,
+              city: _cityController.text,
+              phone: _phoneController.text,
             )
           : await app.login(_emailController.text, _passwordController.text);
     } catch (_) {
       attempt = const AuthAttempt.failure(
-        'Could not sign in right now. Please try again.',
+        'Could not complete the request. Check your connection and try again.',
       );
     }
     if (!mounted) return;
@@ -101,17 +135,6 @@ class _AuthScreenState extends State<AuthScreen> {
     if (attempt.isSuccess && attempt.notice == null) {
       context.go(VxRoutes.home);
     }
-  }
-
-  void _fillDemo() {
-    setState(() {
-      _emailController.text = 'demo@venturex.app';
-      _passwordController.text = 'Demo1234';
-      _confirmController.text = 'Demo1234';
-      _touched.clear();
-      _submitError = null;
-      _notice = null;
-    });
   }
 
   Future<void> _forgotPassword() async {
@@ -148,39 +171,37 @@ class _AuthScreenState extends State<AuthScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!wide) ...[
-                    _AuthBrandPanel(isRegister: widget.isRegister, compact: true),
+                    _AuthBrandPanel(
+                        isRegister: widget.isRegister, compact: true),
                     const SizedBox(height: VxTokens.spaceLg),
                   ],
                   VxEnter(
                     child: VxHero(
-                      eyebrow: VxConfig.isCloudConfigured
-                          ? 'VENTUREX Â· CLOUD WORKSPACE'
-                          : 'VENTUREX Â· PRIVATE WORKSPACE',
+                      eyebrow: 'VENTUREX',
                       title: widget.isRegister
                           ? 'Create your account'
                           : 'Welcome back',
                       subtitle: widget.isRegister
                           ? (VxConfig.isCloudConfigured
                               ? 'Publish ideas and collect real feedback from the community.'
-                              : 'Your data stays on this device, always.')
+                              : 'Configure Supabase to create an account and sync your workspace.')
                           : (VxConfig.isCloudConfigured
-                              ? 'Your founder workspace, connected to the community.'
-                              : 'Your private founder workspace, ready when you are.'),
+                              ? 'Your workspace, connected to the community.'
+                              : 'Configure Supabase to sign in and load your workspace.'),
                       child: Row(
                         children: [
                           const BrandMark(size: 36),
                           const SizedBox(width: VxTokens.spaceSm),
                           Expanded(
                             child: Text(
-                              VxConfig.isCloudConfigured
-                                  ? 'COMMUNITY  â€¢  EXPLAINABLE  â€¢  CONNECTED'
-                                  : 'OFFLINE  â€¢  EXPLAINABLE  â€¢  ON-DEVICE',
+                              'From bold ideas to informed decisions.',
                               style: Theme.of(context)
                                   .textTheme
-                                  .labelSmall
+                                  .labelMedium
                                   ?.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.82),
-                                    letterSpacing: 1.2,
+                                    color: Colors.white.withValues(alpha: 0.88),
+                                    letterSpacing: 0.3,
+                                    fontWeight: FontWeight.w500,
                                   ),
                             ),
                           ),
@@ -203,7 +224,30 @@ class _AuthScreenState extends State<AuthScreen> {
                             prefixIcon: Icons.person_outline,
                             textInputAction: TextInputAction.next,
                             onChanged: (_) => _touch('name'),
-                            onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                            onSubmitted: (_) =>
+                                FocusScope.of(context).nextFocus(),
+                          ),
+                          const SizedBox(height: VxTokens.spaceMd),
+                          DropdownButtonFormField<String>(
+                            value: _role,
+                            decoration: InputDecoration(
+                              labelText: 'Role',
+                              prefixIcon: const Icon(Icons.badge_outlined),
+                              errorText: _error('role'),
+                            ),
+                            items: const [
+                              DropdownMenuItem(
+                                  value: 'entrepreneur',
+                                  child: Text('Entrepreneur')),
+                              DropdownMenuItem(
+                                  value: 'reviewer', child: Text('Reviewer')),
+                            ],
+                            onChanged: _loading
+                                ? null
+                                : (v) => setState(() {
+                                      _role = v ?? 'entrepreneur';
+                                      _touch('role');
+                                    }),
                           ),
                           const SizedBox(height: VxTokens.spaceMd),
                         ],
@@ -216,7 +260,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           prefixIcon: Icons.mail_outline,
                           textInputAction: TextInputAction.next,
                           onChanged: (_) => _touch('email'),
-                          onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                          onSubmitted: (_) =>
+                              FocusScope.of(context).nextFocus(),
                         ),
                         const SizedBox(height: VxTokens.spaceMd),
                         VxTextField(
@@ -246,8 +291,57 @@ class _AuthScreenState extends State<AuthScreen> {
                             hint: 'Repeat your password',
                             obscureText: _obscure,
                             prefixIcon: Icons.lock_reset_outlined,
-                            textInputAction: TextInputAction.done,
+                            textInputAction: TextInputAction.next,
                             onChanged: (_) => _touch('confirm'),
+                            onSubmitted: (_) =>
+                                FocusScope.of(context).nextFocus(),
+                          ),
+                          const SizedBox(height: VxTokens.spaceMd),
+                          VxTextField(
+                            label: 'Country',
+                            controller: _countryController,
+                            error: _error('country'),
+                            hint: 'India',
+                            prefixIcon: Icons.public_outlined,
+                            textInputAction: TextInputAction.next,
+                            onChanged: (_) => _touch('country'),
+                            onSubmitted: (_) =>
+                                FocusScope.of(context).nextFocus(),
+                          ),
+                          const SizedBox(height: VxTokens.spaceMd),
+                          VxTextField(
+                            label: 'State / Region',
+                            controller: _stateController,
+                            error: _error('state'),
+                            hint: 'Karnataka',
+                            prefixIcon: Icons.map_outlined,
+                            textInputAction: TextInputAction.next,
+                            onChanged: (_) => _touch('state'),
+                            onSubmitted: (_) =>
+                                FocusScope.of(context).nextFocus(),
+                          ),
+                          const SizedBox(height: VxTokens.spaceMd),
+                          VxTextField(
+                            label: 'City',
+                            controller: _cityController,
+                            error: _error('city'),
+                            hint: 'Bengaluru',
+                            prefixIcon: Icons.location_city_outlined,
+                            textInputAction: TextInputAction.next,
+                            onChanged: (_) => _touch('city'),
+                            onSubmitted: (_) =>
+                                FocusScope.of(context).nextFocus(),
+                          ),
+                          const SizedBox(height: VxTokens.spaceMd),
+                          VxTextField(
+                            label: 'Phone number',
+                            controller: _phoneController,
+                            error: _error('phone'),
+                            hint: '+91 98765 43210',
+                            keyboardType: TextInputType.phone,
+                            prefixIcon: Icons.phone_outlined,
+                            textInputAction: TextInputAction.done,
+                            onChanged: (_) => _touch('phone'),
                             onSubmitted: (_) => _submit(),
                           ),
                         ],
@@ -258,7 +352,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   child: TextButton(
-                                    onPressed: _loading ? null : _forgotPassword,
+                                    onPressed:
+                                        _loading ? null : _forgotPassword,
                                     child: const Text('Forgot password?'),
                                   ),
                                 ),
@@ -330,9 +425,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           const SizedBox(height: VxTokens.spaceSm),
                         ],
                         VxPrimaryButton(
-                          label: widget.isRegister
-                              ? 'Create account'
-                              : 'Sign in',
+                          label:
+                              widget.isRegister ? 'Create account' : 'Sign in',
                           onPressed: _loading ? null : _submit,
                           loading: _loading,
                           icon: widget.isRegister
@@ -342,43 +436,21 @@ class _AuthScreenState extends State<AuthScreen> {
                       ],
                     ),
                   ),
-                  if (!widget.isRegister && !VxConfig.isCloudConfigured) ...[
+                  if (!VxConfig.isCloudConfigured) ...[
                     const SizedBox(height: VxTokens.spaceMd),
                     VxTonalCard(
-                      color: scheme.primaryContainer,
-                      child: Column(
+                      color: scheme.errorContainer.withValues(alpha: 0.35),
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Icon(Icons.auto_awesome,
-                                  color: VxTokens.primary(context), size: 18),
-                              const SizedBox(width: VxTokens.spaceSm),
-                              Text('Demo account',
-                                  style: VxType.cardTitle(context)),
-                            ],
-                          ),
-                          const SizedBox(height: VxTokens.spaceXs),
-                          Text(
-                            'demo@venturex.app / Demo1234',
-                            style: VxType.caption(
-                              context,
-                              color: VxTokens.muted(context),
-                            ),
-                          ),
-                          const SizedBox(height: VxTokens.spaceSm),
-                          OutlinedButton.icon(
-                            onPressed: _fillDemo,
-                            icon: const Icon(Icons.auto_fix_high, size: 18),
-                            label: const Text('Use demo account'),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize:
-                                  const Size.fromHeight(VxTokens.hitTarget),
-                              side: BorderSide(color: VxTokens.primary(context)),
-                              foregroundColor: VxTokens.primary(context),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(VxRadius.md),
-                              ),
+                          Icon(Icons.cloud_off_outlined,
+                              color: VxTokens.negative(context), size: 18),
+                          const SizedBox(width: VxTokens.spaceSm),
+                          Expanded(
+                            child: Text(
+                              VxConfig.configErrorMessage,
+                              style: VxType.caption(context,
+                                  color: VxTokens.muted(context)),
                             ),
                           ),
                         ],
@@ -404,9 +476,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         onPressed: () => context.go(widget.isRegister
                             ? VxRoutes.login
                             : VxRoutes.register),
-                        child: Text(widget.isRegister
-                            ? 'Sign in'
-                            : 'Create account'),
+                        child: Text(
+                            widget.isRegister ? 'Sign in' : 'Create account'),
                       ),
                     ],
                   ),
@@ -463,17 +534,25 @@ class _AuthBrandPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final features = [
-      ('01', 'Signal, not guesswork',
-          'Review sentiment and aspects become one explainable score.'),
-      ('02',
-          VxConfig.isCloudConfigured
-              ? 'Connected by design'
-              : 'Nothing leaves the device',
-          VxConfig.isCloudConfigured
-              ? 'Supabase Auth, Storage and Realtime keep every screen in sync.'
-              : 'No account sync, no cloud model, no internet permission.'),
-      ('03', 'Decisions you can defend',
-          'See competitors, sensitivities and confidence before you commit.'),
+      (
+        '01',
+        'Signal, not guesswork',
+        'Published reviews and common concerns shape a clear score.'
+      ),
+      (
+        '02',
+        VxConfig.isCloudConfigured
+            ? 'Connected by design'
+            : 'Connection required',
+        VxConfig.isCloudConfigured
+            ? 'Your account and shared workspace stay in sync.'
+            : 'Connect to the shared workspace before signing in.'
+      ),
+      (
+        '03',
+        'Decisions you can defend',
+        'See similar startups, score ranges, and how your plan affects the result.'
+      ),
     ];
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -500,7 +579,8 @@ class _AuthBrandPanel extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: EdgeInsets.all(compact ? VxTokens.spaceLg : VxTokens.spaceXl),
+            padding:
+                EdgeInsets.all(compact ? VxTokens.spaceLg : VxTokens.spaceXl),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
@@ -519,15 +599,13 @@ class _AuthBrandPanel extends StatelessWidget {
                     ),
                   ],
                 ),
-                SizedBox(height: compact ? VxTokens.spaceLg : VxTokens.spaceXxl),
+                SizedBox(
+                    height: compact ? VxTokens.spaceLg : VxTokens.spaceXxl),
                 Text(
                   isRegister
                       ? 'Build your\nfounder signal.'
                       : 'Know before\nyou build.',
-                  style: Theme.of(context)
-                      .textTheme
-                      .displayMedium
-                      ?.copyWith(
+                  style: Theme.of(context).textTheme.displayMedium?.copyWith(
                         color: Colors.white,
                         height: 1.05,
                         fontWeight: FontWeight.w800,
@@ -536,8 +614,8 @@ class _AuthBrandPanel extends StatelessWidget {
                 const SizedBox(height: VxTokens.spaceMd),
                 Text(
                   VxConfig.isCloudConfigured
-                      ? 'A connected decision desk for founders who would rather show the evidence than trust a black box.'
-                      : 'A private decision desk for founders who would rather show the evidence than trust a black box.',
+                      ? 'A connected workspace that shows the evidence behind every score.'
+                      : 'A workspace that shows the evidence behind every score. Connect to the shared workspace to enable accounts and community data.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Colors.white.withValues(alpha: 0.78),
                       ),
@@ -583,7 +661,8 @@ class _AuthBrandPanel extends StatelessWidget {
                                       .textTheme
                                       .bodySmall
                                       ?.copyWith(
-                                        color: Colors.white.withValues(alpha: 0.7),
+                                        color:
+                                            Colors.white.withValues(alpha: 0.7),
                                       ),
                                 ),
                               ],
@@ -596,9 +675,11 @@ class _AuthBrandPanel extends StatelessWidget {
                   const SizedBox(height: VxTokens.spaceLg),
                   VxSentimentPill(
                     label: VxConfig.isCloudConfigured
-                        ? 'CLOUD WORKSPACE'
-                        : '100% ON-DEVICE',
-                    icon: Icons.lock_outline,
+                        ? 'SUPABASE CONNECTED'
+                        : 'SUPABASE SETUP REQUIRED',
+                    icon: VxConfig.isCloudConfigured
+                        ? Icons.cloud_done_outlined
+                        : Icons.cloud_off_outlined,
                     color: Colors.white,
                   ),
                 ],
@@ -644,7 +725,8 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       _loading = true;
       _error = null;
     });
-    final result = await context.read<AppState>().requestPasswordReset(_email.text);
+    final result =
+        await context.read<AppState>().requestPasswordReset(_email.text);
     if (!mounted) return;
     setState(() => _loading = false);
     if (result.error != null) {
@@ -740,7 +822,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       _errorText = null;
     });
     if (_error('password') != null || _error('confirm') != null) {
-      setState(() => _errorText = 'Check the highlighted fields and try again.');
+      setState(
+          () => _errorText = 'Check the highlighted fields and try again.');
       return;
     }
     setState(() => _loading = true);
@@ -779,7 +862,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   VxHero(
                     eyebrow: 'SECURE RECOVERY',
                     title: 'Choose a new password',
-                    subtitle: 'Your recovery link worked. Set a new password to '
+                    subtitle:
+                        'Your recovery link worked. Set a new password to '
                         'finish signing in.',
                     child: const Row(
                       children: [
@@ -886,5 +970,3 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     );
   }
 }
-
-

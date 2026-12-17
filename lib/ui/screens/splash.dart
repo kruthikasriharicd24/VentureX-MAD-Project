@@ -4,16 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import 'package:venturex/core/config.dart';
 import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
 
-/// Nullable lookups via `Provider.of<AppState?>` do not match a concrete
-/// `ChangeNotifierProvider<AppState>`; use a typed read with a safe fallback so
-/// isolated widget tests still work without a provider above the splash.
 AppState? _watchApp(BuildContext context) {
   try {
     return context.watch<AppState>();
@@ -78,9 +74,6 @@ class _SplashScreenState extends State<SplashScreen> {
   void _maybeStartTimer() {
     if (_timer != null) return;
     final app = _app;
-    // Without a provider (isolated widget tests) the old finite hold still
-    // applies. With a provider, wait for local initialization and never route
-    // on the error latch — that state gets a visible retry button instead.
     if (app != null && !app.initialized) return;
     _timer = Timer(_hold, _routeOnwards);
   }
@@ -90,8 +83,6 @@ class _SplashScreenState extends State<SplashScreen> {
     final router = GoRouter.maybeOf(context);
     if (router == null) return;
 
-    // Nullable provider lookups give a safe fallback when splash is shown in
-    // isolation (for example, in a widget test without a MultiProvider).
     final app = _readApp(context);
     final settings = _readSettings(context);
     if (app != null && !app.initialized) return;
@@ -180,14 +171,16 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             Positioned(
               bottom: 42,
+              left: 24,
+              right: 24,
               child: VxEnter(
                 child: Text(
-                  VxConfig.isCloudConfigured
-                      ? 'CONNECTED  •  EXPLAINABLE  •  COMMUNITY'
-                      : 'OFFLINE  •  EXPLAINABLE  •  ON-DEVICE',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.65),
-                        letterSpacing: 1.6,
+                  'From bold ideas to informed decisions.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        letterSpacing: 0.5,
+                        fontWeight: FontWeight.w500,
                       ),
                 ),
               ),
@@ -199,7 +192,6 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 }
 
-/// Finite reveal line — never a repeating spinner, so pumpAndSettle is safe.
 class _SplashProgress extends StatelessWidget {
   const _SplashProgress();
 

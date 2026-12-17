@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:venturex/core/config.dart';
 import 'package:venturex/data/backend.dart';
 import 'package:venturex/data/cloud_models.dart';
 
 /// Provider-owned state for the online discovery, review and creator flows.
-/// All reads/writes go through [Backend], which is cloud-backed when configured
-/// and explicitly labelled as a local demo workspace otherwise.
+/// All reads/writes go through [Backend]. Supabase is authoritative: a missing
+/// connection is shown as an actionable error instead of simulated success.
 class DiscoveryState extends ChangeNotifier {
   DiscoveryState(this._backend) {
     _subscribeRealtime();
@@ -19,21 +20,27 @@ class DiscoveryState extends ChangeNotifier {
   StreamSubscription<AuthState>? _authSubscription;
 
   List<StartupIdea> ideas = const [];
+  List<StartupIdea> areaIdeas = const [];
   List<StartupReview> reviews = const [];
   List<AppNotification> notifications = const [];
+  List<StartupIdea> ownedIdeas = const [];
   CreatorAnalytics analytics = const CreatorAnalytics();
+  List<StartupReview> myReviews = const [];
 
   bool loading = false;
+  bool areaLoading = false;
   bool busy = false;
   String? error;
+  String? areaError;
   String query = '';
   String category = 'All';
   String sort = 'recent';
   String? openIdeaId;
 
-  BackendMode get mode => _backend.mode;
   bool get isCloud => _backend.isCloud;
   String get workspaceLabel => _backend.label;
+
+  bool get isConfigured => VxConfig.isCloudConfigured;
 
   List<StartupIdea> get featured => [
         ...ideas.where((idea) => idea.averageRating >= 4),
@@ -64,9 +71,17 @@ class DiscoveryState extends ChangeNotifier {
   Future<void> load() async {
     loading = true;
     error = null;
+    ideas = const [];
     notifyListeners();
+    if (!isCloud) {
+      error = VxConfig.configErrorMessage;
+      loading = false;
+      notifyListeners();
+      return;
+    }
     try {
-      ideas = await _backend.ideas(query: query, category: category, sort: sort);
+      ideas =
+          await _backend.ideas(query: query, category: category, sort: sort);
     } catch (e) {
       error = e.toString();
       ideas = const [];
@@ -91,11 +106,40 @@ class DiscoveryState extends ChangeNotifier {
     await load();
   }
 
+  Future<void> loadAreaEvidence() async {
+    areaLoading = true;
+    areaError = null;
+    notifyListeners();
+    if (!isCloud) {
+      areaError = VxConfig.configErrorMessage;
+      areaLoading = false;
+      notifyListeners();
+      return;
+    }
+    try {
+      areaIdeas =
+          await _backend.ideas(category: 'All', query: '', sort: 'recent');
+    } catch (e) {
+      areaError = e.toString();
+      areaIdeas = const [];
+    } finally {
+      areaLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> open(String id) async {
     openIdeaId = id;
     error = null;
+    reviews = const [];
     loading = true;
     notifyListeners();
+    if (!isCloud) {
+      error = VxConfig.configErrorMessage;
+      loading = false;
+      notifyListeners();
+      return;
+    }
     try {
       final idea = await _backend.idea(id);
       reviews = idea == null ? const [] : await _backend.reviewsFor(id);
@@ -113,6 +157,10 @@ class DiscoveryState extends ChangeNotifier {
       await _backend.toggleSave(id);
       ideas = [
         for (final idea in ideas)
+          if (idea.id == id) idea.copyWith(isSaved: !idea.isSaved) else idea,
+      ];
+      areaIdeas = [
+        for (final idea in areaIdeas)
           if (idea.id == id) idea.copyWith(isSaved: !idea.isSaved) else idea,
       ];
       notifyListeners();
@@ -134,6 +182,9 @@ class DiscoveryState extends ChangeNotifier {
     String targetAudience = '',
     List<String> features = const [],
     String? imageUrl,
+    String country = '',
+    String stateRegion = '',
+    String city = '',
   }) async {
     busy = true;
     error = null;
@@ -149,9 +200,72 @@ class DiscoveryState extends ChangeNotifier {
         targetAudience: targetAudience,
         features: features,
         imageUrl: imageUrl,
+        country: country,
+        stateRegion: stateRegion,
+        city: city,
       );
       await load();
       openIdeaId = created.id;
+      return true;
+    } catch (e) {
+      error = e.toString();
+      return false;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadOwnedIdeas() async {
+    if (!isCloud) return;
+    try {
+      ownedIdeas = await _backend.ownedIdeas();
+      notifyListeners();
+    } catch (e) {
+      error = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<bool> saveIdea({
+    String? ideaId,
+    required String title,
+    required String tagline,
+    required String description,
+    required String category,
+    String problem = '',
+    String solution = '',
+    String targetAudience = '',
+    List<String> features = const [],
+    String? imageUrl,
+    String country = '',
+    String stateRegion = '',
+    String city = '',
+    bool published = false,
+  }) async {
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      final saved = await _backend.saveIdea(
+        ideaId: ideaId,
+        title: title,
+        tagline: tagline,
+        description: description,
+        category: category,
+        problem: problem,
+        solution: solution,
+        targetAudience: targetAudience,
+        features: features,
+        imageUrl: imageUrl,
+        country: country,
+        stateRegion: stateRegion,
+        city: city,
+        published: published,
+      );
+      await loadOwnedIdeas();
+      if (published) await load();
+      openIdeaId = saved.id;
       return true;
     } catch (e) {
       error = e.toString();
@@ -202,7 +316,10 @@ class DiscoveryState extends ChangeNotifier {
     notifyListeners();
     try {
       await _backend.deleteIdea(id);
-      ideas = [for (final idea in ideas) if (idea.id != id) idea];
+      ideas = [
+        for (final idea in ideas)
+          if (idea.id != id) idea
+      ];
       return true;
     } catch (e) {
       error = e.toString();
@@ -214,6 +331,7 @@ class DiscoveryState extends ChangeNotifier {
   }
 
   Future<void> loadNotifications() async {
+    error = null;
     try {
       notifications = await _backend.notifications();
       notifyListeners();
@@ -238,6 +356,23 @@ class DiscoveryState extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       error = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadMyReviews() async {
+    if (!isCloud) {
+      error = VxConfig.configErrorMessage;
+      myReviews = const [];
+      notifyListeners();
+      return;
+    }
+    try {
+      myReviews = await _backend.myReviews();
+      notifyListeners();
+    } catch (e) {
+      error = e.toString();
+      myReviews = const [];
       notifyListeners();
     }
   }
@@ -279,6 +414,7 @@ class DiscoveryState extends ChangeNotifier {
             return;
           }
           load();
+          loadAreaEvidence();
           final id = openIdeaId;
           if (id != null) open(id);
         },

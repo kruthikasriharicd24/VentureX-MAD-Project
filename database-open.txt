@@ -1,0 +1,300 @@
+import 'dart:convert';
+
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+import 'package:venturex/data/models.dart';
+
+/// DAO layer over the single local SQLite file `venturex_flutter.db`.
+///
+/// Schema v3 adds FTS4 indices, helpful votes, an analytics cache and the
+/// explainability columns written by the v2 scoring engine. The schema is
+/// exported to `docs/schema/venturex_v3.sql` for review.
+///
+/// The filename deliberately differs from the legacy Kotlin/Compose build,
+/// which also used package `com.venturex.app` with a Room database called
+/// `venturex.db`. Reusing that filename made the Flutter app open a Room
+/// schema, so it could never seed or authenticate correctly.
+/// Schema v4 adds the synthetic-data flags used to label seeded feedback.
+class AppDatabase {
+  AppDatabase._();
+  static final AppDatabase instance = AppDatabase._();
+
+  static const int schemaVersion = 4;
+  static const String schemaName = 'venturex_v4.sql';
+
+  Database? _db;
+  String? _customPath;
+
+  Database get db {
+    final database = _db;
+    if (database == null) {
+      throw StateError('AppDatabase.open() must be called first');
+    }
+    return database;
+  }
+
+  /// A custom path is useful for tests; the app uses the platform default.
+  ///
+  /// Two isolates can touch this file at once (the UI isolate and the
+  /// WorkManager analytics worker). SQLite serializes writers, but a worker
+  /// that wins the race can leave the other connection looking at a schema
+  /// snapshot without the newest table, which surfaced as
+  /// `no such table: main.review_helpful_votes` during first launch. A single
+  /// short retry plus the idempotent `_ensureAuxObjects` repair heals that.
+  Future<void> open({String? path}) async {
+    if (_db != null && _customPath == path) return;
+    await _db?.close();
+    _customPath = path;
+    final resolved =
+        path ?? p.join(await getDatabasesPath(), 'venturex_flutter.db');
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final database = await openDatabase(
+          resolved,
+          version: schemaVersion,
+          onConfigure: _onConfigure,
+          onCreate: _create,
+          onUpgrade: _upgrade,
+        );
+        await _ensureAuxObjects(database);
+        _db = database;
+        return;
+      } on DatabaseException catch (error) {
+        if (attempt == 1) rethrow;
+        final message = error.toString();
+        // Only the concurrent-open/schema race is retried; a corrupt file must
+        // surface immediately instead of being looped on.
+        final retryable = message.contains('no such table') ||
+            message.contains('database is locked') ||
+            message.contains('database_closed');
+        if (!retryable) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
+    }
+  }
+
+  /// Creates the auxiliary tables that were added after the core schema. They
+  /// are idempotent, so they also repair a database created by a build whose
+  /// upgrade path missed them.
+  Future<void> _ensureAuxObjects(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS review_helpful_votes (
+        review_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (review_id, user_id),
+        FOREIGN KEY (review_id) REFERENCES reviews(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_helpful_votes_user
+      ON review_helpful_votes(user_id)
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS analytics_cache (
+        cache_key TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> close() async {
+    await _db?.close();
+    _db = null;
+    _customPath = null;
+  }
+
+  Future<void> _onConfigure(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
+    // WAL lets the WorkManager isolate read the snapshot while the UI writes
+    // reviews or evaluations. Fall back silently on unusual SQLite builds.
+    try {
+      await db.rawQuery('PRAGMA journal_mode = WAL');
+    } catch (_) {
+      // The app works with the default rollback journal too.
+    }
+  }
+
+  Future<void> _create(Database db, int version) async {
+    final batch = db.batch();
+    batch.execute('''
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        email TEXT NOT NULL,
+        password_hash TEXT,
+        salt TEXT,
+        display_name TEXT,
+        created_at INTEGER,
+        is_synthetic INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    batch.execute('CREATE UNIQUE INDEX idx_users_email ON users(email)');
+    batch.execute('''
+      CREATE TABLE companies (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT,
+        normalized_name TEXT,
+        category TEXT,
+        description TEXT,
+        website TEXT,
+        created_by INTEGER,
+        created_at INTEGER
+      )
+    ''');
+    batch.execute(
+        'CREATE UNIQUE INDEX idx_companies_normalized ON companies(normalized_name)');
+    batch.execute('CREATE INDEX idx_companies_category ON companies(category)');
+    batch.execute(
+        'CREATE INDEX idx_companies_created_at ON companies(created_at)');
+    batch.execute('''
+      CREATE TABLE reviews (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        company_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        rating INTEGER NOT NULL,
+        title TEXT,
+        text TEXT,
+        aspects TEXT,
+        sentiment_score REAL,
+        created_at INTEGER,
+        updated_at INTEGER,
+        helpful_count INTEGER NOT NULL DEFAULT 0,
+        is_synthetic INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    ''');
+    batch.execute('CREATE INDEX idx_reviews_company ON reviews(company_id)');
+    batch.execute('CREATE INDEX idx_reviews_user ON reviews(user_id)');
+    batch.execute('CREATE INDEX idx_reviews_created_at ON reviews(created_at)');
+    batch.execute(
+        'CREATE UNIQUE INDEX idx_reviews_company_user ON reviews(company_id, user_id)');
+    batch.execute('''
+      CREATE TABLE idea_evaluations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        idea_name TEXT,
+        category TEXT,
+        problem_statement TEXT,
+        target_audience TEXT,
+        revenue_model TEXT,
+        budget REAL,
+        team_size INTEGER,
+        market_demand REAL,
+        pain_point_gap REAL,
+        competition_saturation REAL,
+        feasibility REAL,
+        viability_score REAL,
+        verdict TEXT,
+        recommendations TEXT,
+        competitors TEXT,
+        painPoints TEXT,
+        created_at INTEGER,
+        confidence_low REAL NOT NULL DEFAULT 0,
+        confidence_high REAL NOT NULL DEFAULT 100,
+        stability TEXT NOT NULL DEFAULT 'Medium',
+        sensitivity TEXT NOT NULL DEFAULT '',
+        themes TEXT NOT NULL DEFAULT '',
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    ''');
+    batch.execute(
+        'CREATE INDEX idx_evaluations_user ON idea_evaluations(user_id)');
+    batch.execute(
+        'CREATE INDEX idx_evaluations_created_at ON idea_evaluations(created_at)');
+    await batch.commit(noResult: true);
+    await _createV2Objects(db);
+  }
+
+  Future<void> _upgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute(
+          'ALTER TABLE reviews ADD COLUMN helpful_count INTEGER NOT NULL DEFAULT 0');
+      await db.execute(
+          'CREATE INDEX IF NOT EXISTS idx_reviews_created_at ON reviews(created_at)');
+      await db.execute(
+          'CREATE INDEX IF NOT EXISTS idx_companies_created_at ON companies(created_at)');
+      await db.execute(
+          'CREATE INDEX IF NOT EXISTS idx_evaluations_created_at ON idea_evaluations(created_at)');
+      await _createV2Objects(db);
+      await _backfillFts(db);
+    }
+    if (oldVersion < 3) {
+      await db.execute(
+          'ALTER TABLE idea_evaluations ADD COLUMN confidence_low REAL NOT NULL DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE idea_evaluations ADD COLUMN confidence_high REAL NOT NULL DEFAULT 100');
+      await db.execute(
+          "ALTER TABLE idea_evaluations ADD COLUMN stability TEXT NOT NULL DEFAULT 'Medium'");
+      await db.execute(
+          "ALTER TABLE idea_evaluations ADD COLUMN sensitivity TEXT NOT NULL DEFAULT ''");
+      await db.execute(
+          "ALTER TABLE idea_evaluations ADD COLUMN themes TEXT NOT NULL DEFAULT ''");
+    }
+    if (oldVersion < 4) {
+      await db.execute(
+          'ALTER TABLE users ADD COLUMN is_synthetic INTEGER NOT NULL DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE reviews ADD COLUMN is_synthetic INTEGER NOT NULL DEFAULT 0');
+    }
+    // Older builds could set the schema version before every auxiliary object
+    // existed. The repair is idempotent, so it always runs on upgrade.
+    await _ensureAuxObjects(db);
+  }
+
+  /// FTS is optional on unusual SQLite builds; every query has a LIKE fallback.
+  Future<void> _createV2Objects(Database db) async {
+    try {
+      await db.execute('''
+        CREATE VIRTUAL TABLE IF NOT EXISTS reviews_fts
+        USING fts4(review_id, title, text)
+      ''');
+      await db.execute('''
+        CREATE VIRTUAL TABLE IF NOT EXISTS companies_fts
+        USING fts4(company_id, name, description, category)
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS reviews_fts_insert AFTER INSERT ON reviews
+        BEGIN
+          INSERT INTO reviews_fts(rowid, review_id, title, text)
+          VALUES (new.id, new.id, new.title, new.text);
+        END
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS reviews_fts_update AFTER UPDATE ON reviews
+        BEGIN
+          DELETE FROM reviews_fts WHERE rowid = old.id;
+          INSERT INTO reviews_fts(rowid, review_id, title, text)
+          VALUES (new.id, new.id, new.title, new.text);
+        END
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS reviews_fts_delete AFTER DELETE ON reviews
+        BEGIN
+          DELETE FROM reviews_fts WHERE rowid = old.id;
+        END
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS companies_fts_insert AFTER INSERT ON companies
+        BEGIN
+          INSERT INTO companies_fts(rowid, company_id, name, description, category)
+          VALUES (new.id, new.id, new.name, new.description, new.category);
+        END
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS companies_fts_update AFTER UPDATE ON companies
+        BEGIN
+          DELETE FROM companies_fts WHERE rowid = old.id;
+          INSERT INTO companies_fts(rowid, company_id, name, description, category)
+          VALUES (new.id, new.id, new.name, new.description, new.category);
+        END
+      ''');
+    } catch (_) {
+      // FTS4 is unavailable: paged queries gracefully fall back to LIKE.
+    }
+    await _ensureAuxObjects(db);
+  }
+

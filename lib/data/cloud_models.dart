@@ -1,6 +1,6 @@
 /// Cloud-facing read models. They are intentionally independent of SQLite rows
-/// so the same widgets can render either Supabase data or the labelled demo
-/// workspace without conditional UI code.
+/// so the same widgets can render Supabase data and the labelled synthetic
+/// benchmark without conditional UI code.
 class StartupIdea {
   final String id;
   final String title;
@@ -19,6 +19,11 @@ class StartupIdea {
   final double sentiment;
   final DateTime publishedAt;
   final bool isSaved;
+  final String country;
+  final String stateRegion;
+  final String city;
+  final String status;
+  final bool isSynthetic;
 
   const StartupIdea({
     required this.id,
@@ -38,12 +43,18 @@ class StartupIdea {
     this.sentiment = 0,
     required this.publishedAt,
     this.isSaved = false,
+    this.country = '',
+    this.stateRegion = '',
+    this.city = '',
+    this.status = 'published',
+    this.isSynthetic = false,
   });
 
   StartupIdea copyWith({
     bool? isSaved,
     double? averageRating,
     int? reviewCount,
+    double? sentiment,
   }) =>
       StartupIdea(
         id: id,
@@ -60,9 +71,14 @@ class StartupIdea {
         ownerName: ownerName,
         averageRating: averageRating ?? this.averageRating,
         reviewCount: reviewCount ?? this.reviewCount,
-        sentiment: sentiment,
+        sentiment: sentiment ?? this.sentiment,
         publishedAt: publishedAt,
         isSaved: isSaved ?? this.isSaved,
+        country: country,
+        stateRegion: stateRegion,
+        city: city,
+        status: status,
+        isSynthetic: isSynthetic,
       );
 }
 
@@ -80,6 +96,9 @@ class StartupReview {
   final double sentiment;
   final DateTime createdAt;
 
+  /// Seeded demonstration feedback is labelled in the UI.
+  final bool isSynthetic;
+
   const StartupReview({
     required this.id,
     required this.ideaId,
@@ -93,6 +112,7 @@ class StartupReview {
     this.suggestion = '',
     this.sentiment = 0,
     required this.createdAt,
+    this.isSynthetic = false,
   });
 }
 
@@ -154,6 +174,11 @@ class CloudProfile {
   final String displayName;
   final String? avatarUrl;
   final String bio;
+  final String role;
+  final String country;
+  final String stateRegion;
+  final String city;
+  final String phone;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -162,7 +187,17 @@ class CloudProfile {
     required this.displayName,
     this.avatarUrl,
     this.bio = '',
+    this.role = 'entrepreneur',
+    this.country = '',
+    this.stateRegion = '',
+    this.city = '',
+    this.phone = '',
     this.createdAt,
     this.updatedAt,
   });
+
+  bool get isEntrepreneur => role == 'entrepreneur';
+  bool get isReviewer => role == 'reviewer';
+  String get locationLabel =>
+      [city, stateRegion, country].where((p) => p.trim().isNotEmpty).join(', ');
 }

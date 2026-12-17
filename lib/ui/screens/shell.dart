@@ -7,6 +7,7 @@ import 'package:venturex/core/designsystem/components.dart';
 import 'package:venturex/core/routes.dart';
 import 'package:venturex/state/app_state.dart';
 import 'package:venturex/ui/widgets/design.dart';
+import 'package:venturex/ui/widgets/notifications_panel.dart';
 
 /// Adaptive app shell: bottom navigation on phones, a persistent rail plus a
 /// contextual pane on tablets/desktops. [PopScope] gives predictive-back a
@@ -29,14 +30,6 @@ class MainShell extends StatelessWidget {
     if (location.startsWith(VxRoutes.profile)) return 4;
     return 0;
   }
-
-  static const _destinations = [
-    NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard), label: 'Home'),
-    NavigationDestination(icon: Icon(Icons.business_outlined), selectedIcon: Icon(Icons.business), label: 'Companies'),
-    NavigationDestination(icon: Icon(Icons.lightbulb_outline), selectedIcon: Icon(Icons.lightbulb), label: 'Evaluate'),
-    NavigationDestination(icon: Icon(Icons.history), label: 'History'),
-    NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
-  ];
 
   static const _routes = [
     VxRoutes.home,
@@ -86,11 +79,24 @@ class MainShell extends StatelessWidget {
                         child: BrandMark(size: 42),
                       ),
                       destinations: const [
-                        NavigationRailDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard), label: Text('Home')),
-                        NavigationRailDestination(icon: Icon(Icons.business_outlined), selectedIcon: Icon(Icons.business), label: Text('Companies')),
-                        NavigationRailDestination(icon: Icon(Icons.lightbulb_outline), selectedIcon: Icon(Icons.lightbulb), label: Text('Evaluate')),
-                        NavigationRailDestination(icon: Icon(Icons.history), label: Text('History')),
-                        NavigationRailDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: Text('Profile')),
+                        NavigationRailDestination(
+                            icon: Icon(Icons.space_dashboard_outlined),
+                            selectedIcon: Icon(Icons.space_dashboard),
+                            label: Text('Home')),
+                        NavigationRailDestination(
+                            icon: Icon(Icons.business_outlined),
+                            selectedIcon: Icon(Icons.business),
+                            label: Text('Companies')),
+                        NavigationRailDestination(
+                            icon: Icon(Icons.lightbulb_outline),
+                            selectedIcon: Icon(Icons.lightbulb),
+                            label: Text('Evaluate')),
+                        NavigationRailDestination(
+                            icon: Icon(Icons.history), label: Text('History')),
+                        NavigationRailDestination(
+                            icon: Icon(Icons.person_outline),
+                            selectedIcon: Icon(Icons.person),
+                            label: Text('Profile')),
                       ],
                     ),
                   ),
@@ -115,24 +121,58 @@ class MainShell extends StatelessWidget {
             : SafeArea(
                 top: false,
                 child: Container(
-                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(24),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF0B0F14)
+                        : Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(30),
                     border: Border.all(
-                      color: VxTokens.outline(context).withValues(alpha: 0.35),
+                      color: VxTokens.outline(context).withValues(alpha: 0.9),
                     ),
                     boxShadow: VxElevation.soft,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: NavigationBar(
-                    backgroundColor: Colors.transparent,
-                    elevation: 0,
-                    selectedIndex: index > 4 ? 0 : index,
-                    onDestinationSelected: (selected) {
-                      if (selected != index) context.go(_routes[selected]);
-                    },
-                    destinations: _destinations,
+                  child: Row(
+                    children: [
+                      _NavItem(
+                        icon: Icons.home_outlined,
+                        activeIcon: Icons.home_rounded,
+                        label: 'Home',
+                        selected: index == 0,
+                        onTap: () => context.go(_routes[0]),
+                      ),
+                      _NavItem(
+                        icon: Icons.grid_view_outlined,
+                        activeIcon: Icons.grid_view_rounded,
+                        label: 'Companies',
+                        selected: index == 1,
+                        onTap: () => context.go(_routes[1]),
+                      ),
+                      _NavItem(
+                        icon: Icons.bolt_rounded,
+                        activeIcon: Icons.bolt_rounded,
+                        label: 'Evaluate',
+                        selected: index == 2,
+                        accent: true,
+                        onTap: () => context.go(_routes[2]),
+                      ),
+                      _NavItem(
+                        icon: Icons.history_rounded,
+                        activeIcon: Icons.history_rounded,
+                        label: 'History',
+                        selected: index == 3,
+                        onTap: () => context.go(_routes[3]),
+                      ),
+                      _NavItem(
+                        icon: Icons.person_outline_rounded,
+                        activeIcon: Icons.person_rounded,
+                        label: 'Profile',
+                        selected: index == 4,
+                        onTap: () => context.go(_routes[4]),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -149,14 +189,20 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String location;
 
   (String, String) get _heading {
-    if (location.startsWith(VxRoutes.notifications)) {
-      return ('Notifications', 'Activity from your connected workspace');
-    }
     if (location.startsWith(VxRoutes.feedback)) {
       return ('Feedback analytics', 'Signals calculated from stored reviews');
     }
     if (location.startsWith(VxRoutes.creator)) {
       return ('Creator dashboard', 'Your published ideas and their feedback');
+    }
+    if (location.startsWith(VxRoutes.reviewer)) {
+      return (
+        'Reviewer workspace',
+        'Your structured feedback and review history'
+      );
+    }
+    if (location.startsWith(VxRoutes.areas)) {
+      return ('Geographic analysis', 'Normalized area evidence and comparison');
     }
     if (location.startsWith(VxRoutes.dashboard)) {
       return ('Local decision desk', 'Preserved evaluator analytics workspace');
@@ -180,7 +226,7 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
       return ('Decision history', 'Compare and revisit your verdicts');
     }
     if (location.startsWith(VxRoutes.profile)) {
-      return ('Founder workspace', 'Preferences, privacy and demo tools');
+      return ('Workspace profile', 'Role, location and account preferences');
     }
     return ('Overview', 'Your founder workspace');
   }
@@ -235,11 +281,15 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [
         Semantics(
-          label: VxConfig.isCloudConfigured ? 'Cloud connected' : 'Local only',
+          label: VxConfig.isCloudConfigured
+              ? 'Supabase connected'
+              : 'Supabase setup required',
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: VxTokens.positive(context).withValues(alpha: 0.12),
+              color: VxConfig.isCloudConfigured
+                  ? VxTokens.positive(context).withValues(alpha: 0.12)
+                  : VxTokens.warning(context).withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(VxRadius.pill),
             ),
             child: Row(
@@ -249,15 +299,19 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
                   width: 7,
                   height: 7,
                   decoration: BoxDecoration(
-                    color: VxTokens.positive(context),
+                    color: VxConfig.isCloudConfigured
+                        ? VxTokens.positive(context)
+                        : VxTokens.warning(context),
                     shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  VxConfig.isCloudConfigured ? 'CLOUD' : 'LOCAL',
+                  VxConfig.isCloudConfigured ? 'CONNECTED' : 'SETUP',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: VxTokens.positive(context),
+                        color: VxConfig.isCloudConfigured
+                            ? VxTokens.positive(context)
+                            : VxTokens.warning(context),
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.8,
                       ),
@@ -275,7 +329,7 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
         IconButton(
           tooltip: 'Notifications',
           icon: const Icon(Icons.notifications_none),
-          onPressed: () => context.go(VxRoutes.notifications),
+          onPressed: () => showNotificationsPanel(context),
         ),
         const SizedBox(width: VxSpacing.xs),
         Padding(
@@ -314,6 +368,98 @@ class _WorkspaceAppBar extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => const Size.fromHeight(79);
 }
 
+/// One destination in the floating phone bar. The middle item is the lime
+/// action from the reference; the rest stay quiet until selected.
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.accent = false,
+  });
+
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final active = dark ? VxColors.lime : scheme.primary;
+    final idle = scheme.onSurfaceVariant;
+    final color = selected ? active : idle;
+
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (accent)
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: dark ? VxColors.lime : scheme.primary,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: (dark ? VxColors.lime : scheme.primary)
+                              .withValues(alpha: 0.35),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 23,
+                      color: dark ? VxColors.night : scheme.onPrimary,
+                    ),
+                  )
+                else
+                  SizedBox(
+                    height: 42,
+                    child: Icon(
+                      selected ? activeIcon : icon,
+                      size: 22,
+                      color: color,
+                    ),
+                  ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 1.2,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ContextPane extends StatelessWidget {
   const _ContextPane({required this.location});
 
@@ -334,7 +480,7 @@ class _ContextPane extends StatelessWidget {
                 title: 'Workspace',
                 subtitle: VxConfig.isCloudConfigured
                     ? 'Community evidence at a glance'
-                    : 'Local evidence at a glance',
+                    : 'Connect Supabase to load evidence',
                 icon: Icons.space_dashboard_outlined,
               ),
               const SizedBox(height: VxSpacing.md),
@@ -362,16 +508,18 @@ class _ContextPane extends StatelessWidget {
               VxSentimentPill(
                 label: VxConfig.isCloudConfigured
                     ? 'SUPABASE CONNECTED'
-                    : '100% ON-DEVICE',
+                    : 'SETUP REQUIRED',
                 icon: VxConfig.isCloudConfigured
                     ? Icons.cloud_done_outlined
-                    : Icons.lock_outline,
-                color: VxTokens.positive(context),
+                    : Icons.cloud_off_outlined,
+                color: VxConfig.isCloudConfigured
+                    ? VxTokens.positive(context)
+                    : VxTokens.warning(context),
               ),
               const SizedBox(height: VxSpacing.sm),
               Text(
-                'Scores are computed from stored reviews with a visible formula. '
-                'Your workspace controls where ideas and reviews are stored.',
+                'Scores use the details you enter and available published feedback. '
+                'Your account, ideas and reviews are saved to the shared workspace.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

@@ -4,11 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:venturex/core/settings_store.dart';
 import 'package:venturex/core/typed_routes.dart';
 import 'package:venturex/state/app_state.dart';
+import 'package:venturex/ui/screens/area_analysis.dart';
 import 'package:venturex/ui/screens/creator_dashboard.dart';
 import 'package:venturex/ui/screens/discovery.dart';
 import 'package:venturex/ui/screens/feedback_analytics.dart';
-import 'package:venturex/ui/screens/notifications.dart';
 import 'package:venturex/ui/screens/publish_idea.dart';
+import 'package:venturex/ui/screens/reviewer_dashboard.dart';
 import 'package:venturex/ui/screens/shell.dart';
 import 'package:venturex/ui/screens/startup_detail.dart';
 import 'package:venturex/ui/screens/startup_review.dart';
@@ -31,13 +32,13 @@ class VxRoutes {
   static const String addCompany = VxAddCompanyRoute.routePath;
   static const String discover = '/discover';
   static const String publish = '/publish';
-  static const String notifications = '/notifications';
   static const String feedback = '/feedback';
   static const String creator = '/creator';
+  static const String reviewer = '/reviewer';
+  static const String areas = '/areas';
   static const String dashboard = VxDashboardRoute.routePath;
 
-  static String startupDetail(String id) =>
-      '/ideas/${Uri.encodeComponent(id)}';
+  static String startupDetail(String id) => '/ideas/${Uri.encodeComponent(id)}';
   static String startupReview(String id) =>
       '/ideas/${Uri.encodeComponent(id)}/review';
 
@@ -87,6 +88,33 @@ GoRouter buildRouter(AppState app, {SettingsStore? settings}) {
       }
       if (app.isSignedIn && (isAuthPage || isOnboarding) && !isReset) {
         return VxRoutes.home;
+      }
+      // Role workflows are also guarded at the database layer; redirecting
+      // here prevents a reviewer landing on founder-only routes (and vice
+      // versa) after a deep link or a role change on another device.
+      if (app.isSignedIn && app.cloudProfile != null && !isReset) {
+        final founderRoute = location == VxRoutes.publish ||
+            location == VxRoutes.creator ||
+            location == VxRoutes.evaluate ||
+            location == VxRoutes.dashboard ||
+            location == VxRoutes.addCompany ||
+            location == VxRoutes.feedback;
+        final reviewRoute =
+            location.startsWith('/ideas/') && location.endsWith('/review');
+        if (app.isReviewer && founderRoute) {
+          return VxRoutes.home;
+        }
+        if (app.isReviewer &&
+            (location == VxRoutes.history ||
+                location.startsWith('/result/') ||
+                location.startsWith('/idea/') ||
+                location.startsWith('/compare/'))) {
+          return VxRoutes.home;
+        }
+        if (app.isEntrepreneur &&
+            (location == VxRoutes.reviewer || reviewRoute)) {
+          return VxRoutes.home;
+        }
       }
       return null;
     },
@@ -140,8 +168,11 @@ GoRouter buildRouter(AppState app, {SettingsStore? settings}) {
             builder: (context, state) => const DiscoveryScreen(),
           ),
           GoRoute(
-            path: VxRoutes.notifications,
-            builder: (context, state) => const NotificationsScreen(),
+            path: VxRoutes.areas,
+            builder: (context, state) => AreaAnalysisScreen(
+              evaluationId:
+                  int.tryParse(state.uri.queryParameters['evaluationId'] ?? ''),
+            ),
           ),
           GoRoute(
             path: VxRoutes.feedback,
@@ -150,6 +181,10 @@ GoRouter buildRouter(AppState app, {SettingsStore? settings}) {
           GoRoute(
             path: VxRoutes.creator,
             builder: (context, state) => const CreatorDashboardScreen(),
+          ),
+          GoRoute(
+            path: VxRoutes.reviewer,
+            builder: (context, state) => const ReviewerDashboardScreen(),
           ),
           GoRoute(
             path: VxRoutes.dashboard,
@@ -190,6 +225,12 @@ GoRouter buildRouter(AppState app, {SettingsStore? settings}) {
       GoRoute(
         path: VxRoutes.publish,
         builder: (context, state) => const PublishIdeaScreen(),
+      ),
+      GoRoute(
+        path: '/publish/:ideaId',
+        builder: (context, state) => PublishIdeaScreen(
+          ideaId: state.pathParameters['ideaId'],
+        ),
       ),
       GoRoute(
         path: '/ideas/:ideaId/review',

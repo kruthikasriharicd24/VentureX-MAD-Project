@@ -11,11 +11,11 @@ import 'package:venturex/ui/screens/evaluate.dart';
 import 'package:venturex/ui/screens/shell.dart';
 
 Finder _field(String label) => find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField && widget.decoration?.labelText == label,
+      (widget) => widget is TextField && widget.decoration?.labelText == label,
     );
 
-Widget _withApp(AppState app, Widget child) => ChangeNotifierProvider<AppState>.value(
+Widget _withApp(AppState app, Widget child) =>
+    ChangeNotifierProvider<AppState>.value(
       value: app,
       child: MaterialApp(home: child),
     );
@@ -53,11 +53,10 @@ void main() {
     expect(signIn.onTap, isNotNull);
   });
 
-  testWidgets('persisted demo mode hydrates the evaluator fields',
+  testWidgets('evaluator opens with blank fields and no sample idea',
       (tester) async {
     await _phone(tester);
-    final app = AppState(AppRepository(AppDatabase.instance))
-      ..demoMode = true;
+    final app = AppState(AppRepository(AppDatabase.instance));
     await tester.pumpWidget(MultiProvider(
       providers: [
         ChangeNotifierProvider<AppState>.value(value: app),
@@ -67,16 +66,18 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Demo mode is on — the sample idea is loaded.'),
-        findsOneWidget);
     expect(
       tester.widget<TextField>(_field('Idea name')).controller!.text,
-      'StudyLoop',
+      '',
     );
     expect(
       tester.widget<TextField>(_field('Target audience')).controller!.text,
-      'College students preparing for competitive exams',
+      '',
     );
+    expect(tester.widget<TextField>(_field('Budget (₹)')).controller!.text, '');
+    expect(tester.widget<TextField>(_field('Team size')).controller!.text, '');
+    expect(find.text('Load sample idea'), findsNothing);
+    expect(find.text('Choose a category'), findsOneWidget);
   });
 
   testWidgets('shell leaves system back to the router and exposes every tab',
@@ -92,7 +93,13 @@ void main() {
     expect(scope.canPop, isTrue);
     expect(scope.onPopInvokedWithResult, isNull);
 
-    for (final label in ['Home', 'Companies', 'Evaluate', 'History', 'Profile']) {
+    for (final label in [
+      'Home',
+      'Companies',
+      'Evaluate',
+      'History',
+      'Profile'
+    ]) {
       expect(find.text(label), findsOneWidget);
     }
   });

@@ -1,19 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:venturex/data/models.dart';
-import 'package:venturex/data/seed.dart';
 import 'package:venturex/logic/types.dart';
-import 'package:venturex/logic/viability.dart';
+import 'package:venturex/logic/viability_engine.dart';
 
 void main() {
-  test('Profile demo evaluation reproduces StudyLoop 61 / Tweak', () {
+  test('complete idea inputs produce a local evaluation without reviews', () {
     final form = IdeaFormState.demo;
-    final companies = SeedData.previewCompanies();
-    final reviews = SeedData.previewReviews();
-
-    expect(companies.length, 25);
-    expect(reviews.length, 150);
-
     final input = EvaluationInput(
       ideaName: form.ideaName,
       category: form.category,
@@ -24,9 +17,11 @@ void main() {
       teamSize: int.parse(form.teamSize),
     );
 
-    final result = ViabilityEngine.evaluate(input, companies, reviews);
+    final result = ViabilityEngine.evaluate(input);
 
-    expect(result.breakdown.viability.round(), 61);
-    expect(result.verdict, 'Tweak');
+    expect(result.categoryReviewCount, 0);
+    expect(result.breakdown.viability, inInclusiveRange(0, 100));
+    expect(result.factors, hasLength(5));
+    expect(['Go', 'Tweak', 'Reconsider'], contains(result.verdict));
   });
 }

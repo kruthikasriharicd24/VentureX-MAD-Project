@@ -6,6 +6,8 @@ import 'package:venturex/core/hash.dart';
 import 'package:venturex/core/secure_session.dart';
 import 'package:venturex/core/validator.dart';
 import 'package:venturex/data/database.dart';
+import 'package:venturex/data/market_data.dart';
+import 'package:venturex/data/city_market_data.dart';
 import 'package:venturex/data/models.dart';
 import 'package:venturex/data/seed.dart';
 import 'package:venturex/logic/sentiment.dart';
@@ -41,12 +43,16 @@ class AppRepository {
 
   ValueListenable<List<CompanyEntity>> get companiesListenable => companies;
   ValueListenable<List<ReviewEntity>> get reviewsListenable => reviews;
-  ValueListenable<List<EvaluationEntity>> get evaluationsListenable => _evaluations;
+  ValueListenable<List<EvaluationEntity>> get evaluationsListenable =>
+      _evaluations;
   ValueListenable<int?> get sessionListenable => currentUserId;
 
   Future<void> initialize() async {
     await _db.open();
     await SeedData.seed(_db);
+    await _db.setMetadata('market_data_version', MarketData.version);
+    await _db.setMetadata(
+        'city_market_data_version', CityMarketDataSet.version);
     // Keystore reads can block on a locked device; never let a background
     // security handshake keep the branded splash on screen indefinitely.
     currentUserId.value = await _session.readUserId().timeout(
@@ -75,6 +81,12 @@ class AppRepository {
   Future<void> _signIn(int userId) async {
     currentUserId.value = userId;
     await _session.saveUserId(userId);
+    await refresh();
+  }
+
+  Future<void> cacheCloudUser(UserEntity user) async {
+    await _db.cacheAuthUser(user);
+    currentUserId.value = user.id;
     await refresh();
   }
 
@@ -142,7 +154,8 @@ class AppRepository {
 
   /// Local-only profile rename. Cloud profiles are updated through Supabase so
   /// the community row and auth metadata stay in sync.
-  Future<RepoResult<UserEntity>> updateDisplayName(int userId, String name) async {
+  Future<RepoResult<UserEntity>> updateDisplayName(
+      int userId, String name) async {
     final clean = Validator.sanitize(name);
     final error = Validator.displayName(clean);
     if (error != null) return RepoResult.fail(error);
@@ -237,7 +250,9 @@ class AppRepository {
     if (await _db.companyById(companyId) == null) {
       return RepoResult.fail('Company no longer exists');
     }
-    if (await _db.countForUserAtCompany(companyId, user.id, exceptId: reviewId) > 0) {
+    if (await _db.countForUserAtCompany(companyId, user.id,
+            exceptId: reviewId) >
+        0) {
       return RepoResult.fail('You already reviewed this company');
     }
     final existing = reviewId != 0 ? await _db.reviewById(reviewId) : null;
@@ -324,16 +339,19 @@ class AppRepository {
       revenueModel: Validator.sanitize(input.revenueModel),
       budget: input.budget,
       teamSize: input.teamSize,
+      selectedCity: input.selectedCity,
       marketDemand: result.breakdown.marketDemand,
       painPointGap: result.breakdown.painPointGap,
       competitionSaturation: result.breakdown.competitionSaturation,
       feasibility: result.breakdown.feasibility,
+      areaFit: result.breakdown.areaFit,
+      founderReadiness: result.breakdown.founderReadiness,
       viabilityScore: result.breakdown.viability,
       verdict: result.verdict,
       recommendations: result.recommendations.join('\n'),
       competitors: result.competitors
           .map((c) =>
-              '${c.name}|${c.similarity}|${c.rating}|${c.category}|${c.bm25}|${c.whyTerms.join(',')}')
+              '${c.name}|${c.similarity}|${c.rating}|${c.category}|${c.bm25}|${c.whyTerms.join(',')}|${c.stage}|${c.city}|${c.foundedYear ?? ''}|${c.description}|${c.localReviewCount}|${c.localReviewSentiment}')
           .join('\n'),
       painPoints: result.painPoints
           .map((p) => '${p.aspect}|${p.mentions}|${p.share}')
@@ -360,6 +378,31 @@ class AppRepository {
                 'keywords': t.keywords,
               })
           .toList()),
+      categoryReviewCount: result.categoryReviewCount,
+      negativeReviewCount: result.negativeReviewCount,
+      factorReasons: jsonEncode(result.factors
+          .map((factor) => {
+                'name': factor.name,
+                'score': factor.score,
+                'weight': factor.weight,
+                'reason': factor.reason,
+                'evidence': factor.evidence,
+              })
+          .toList()),
+      confidenceLevel: result.confidenceLevel,
+      bestFitCities: jsonEncode(result.bestFitCities
+          .map((city) => {
+                'city': city.city,
+                'state': city.state,
+                'score': city.score,
+                'demand': city.demand,
+                'competitor_count': city.competitorCount,
+                'ecosystem': city.ecosystem,
+                'audience_fit': city.audienceFit,
+                'talent': city.talent,
+                'reason': city.reason,
+              })
+          .toList()),
     );
     final id = await _db.transaction((tx) => tx.insert(
           'idea_evaluations',
@@ -367,6 +410,31 @@ class AppRepository {
         ));
     await refresh();
     return id;
+  }
+
+  Future<EvaluationEntity> cacheCloudEvaluation(
+    UserEntity user,
+    EvaluationEntity evaluation,
+  ) async {
+    final cloudId = evaluation.cloudId;
+    if (cloudId == null || cloudId.isEmpty) {
+      throw ArgumentError.value(cloudId, 'evaluation.cloudId');
+    }
+    await _db.cacheCloudEvaluation(evaluation.copyWith(userId: user.id));
+    final cached = await _db.evaluationByCloudId(cloudId);
+    if (cached == null) {
+      throw StateError('Cloud evaluation cache write did not persist.');
+    }
+    return cached;
+  }
+
+  Future<void> attachCloudEvaluationId(
+    UserEntity user,
+    int evaluationId,
+    String cloudId,
+  ) async {
+    await _db.attachCloudId(evaluationId, user.id, cloudId);
+    await refresh();
   }
 
   Future<EvaluationEntity?> evaluation(int id) => _db.evaluationById(id);

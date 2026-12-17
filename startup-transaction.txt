@@ -1,0 +1,160 @@
+========== lib/main.dart ==========
+130:         Provider<SettingsStore>.value(value: widget.settings),
+131:         Provider<BiometricService>.value(value: widget.biometrics),
+132:         Provider<AnalyticsCoordinator>.value(value: widget.analytics),
+133:         Provider<SupabaseService>.value(value: widget.supabase),
+134:         Provider<Backend>.value(value: widget.backend),
+135:         ChangeNotifierProvider(create: (_) => DirectoryState()),
+136:         ChangeNotifierProvider(create: (_) => EvaluationState()),
+137:         ChangeNotifierProvider(create: (_) => ReviewState()),
+138:         ChangeNotifierProvider(
+139:           create: (context) => DiscoveryState(context.read<Backend>()),
+140:         ),
+141:       ],
+142:       child: DynamicColorBuilder(
+143:         builder: (lightDynamic, darkDynamic) => ListenableBuilder(
+144:           listenable: widget.settings.settingsListenable,
+145:           builder: (context, _) {
+146:             final useDynamic = widget.settings.dynamicColor.value &&
+147:                 lightDynamic != null &&
+148:                 darkDynamic != null;
+149:             final light = useDynamic
+150:                 ? buildVxTheme(
+151:                     colorScheme: ColorScheme.fromSeed(
+152:                       seedColor: lightDynamic.primary,
+153:                       brightness: Brightness.light,
+154:                     ),
+155:                   )
+156:                 : buildVxTheme();
+157:             final dark = useDynamic
+158:                 ? buildVxTheme(
+159:                     colorScheme: ColorScheme.fromSeed(
+160:                       seedColor: darkDynamic.primary,
+161:                       brightness: Brightness.dark,
+162:                     ),
+163:                   )
+164:                 : buildVxTheme(brightness: Brightness.dark);
+165:             return MaterialApp.router(
+166:               title: 'VentureX',
+167:               debugShowCheckedModeBanner: false,
+168:               theme: light,
+169:               darkTheme: dark,
+170:               themeMode: _themeMode(widget.settings.themeMode.value),
+171:               routerConfig: _router,
+172:             );
+173:           },
+174:         ),
+175:       ),
+========== lib/data/repository.dart ==========
+1: import 'dart:convert';
+2: 
+3: import 'package:flutter/foundation.dart';
+4: 
+5: import 'package:venturex/core/hash.dart';
+6: import 'package:venturex/core/secure_session.dart';
+7: import 'package:venturex/core/validator.dart';
+8: import 'package:venturex/data/database.dart';
+9: import 'package:venturex/data/models.dart';
+10: import 'package:venturex/data/seed.dart';
+11: import 'package:venturex/logic/sentiment.dart';
+12: import 'package:venturex/logic/types.dart';
+13: 
+14: /// Small Result type matching Kotlin's `Result<T>` without extra dependencies.
+15: class RepoResult<T> {
+16:   final T? value;
+17:   final String? error;
+18: 
+19:   const RepoResult._({this.value, this.error});
+20: 
+21:   factory RepoResult.ok(T value) => RepoResult._(value: value);
+22:   factory RepoResult.fail(String error) => RepoResult._(error: error);
+23: 
+24:   bool get isOk => error == null;
+25: }
+26: 
+27: /// Single gateway for all reads and writes, with repository-level re-validation.
+28: class AppRepository {
+29:   AppRepository(this._db, {SecureSession? session})
+30:       : _session = session ?? SecureSession();
+31: 
+32:   final AppDatabase _db;
+33:   final SecureSession _session;
+34: 
+35:   AppDatabase get database => _db;
+36: 
+37:   final ValueNotifier<List<CompanyEntity>> companies = ValueNotifier([]);
+38:   final ValueNotifier<List<ReviewEntity>> reviews = ValueNotifier([]);
+39:   final ValueNotifier<int?> currentUserId = ValueNotifier(null);
+40:   final ValueNotifier<List<EvaluationEntity>> _evaluations = ValueNotifier([]);
+41: 
+42:   ValueListenable<List<CompanyEntity>> get companiesListenable => companies;
+43:   ValueListenable<List<ReviewEntity>> get reviewsListenable => reviews;
+44:   ValueListenable<List<EvaluationEntity>> get evaluationsListenable => _evaluations;
+45:   ValueListenable<int?> get sessionListenable => currentUserId;
+46: 
+47:   Future<void> initialize() async {
+48:     await _db.open();
+49:     await SeedData.seed(_db);
+50:     // Keystore reads can block on a locked device; never let a background
+51:     // security handshake keep the branded splash on screen indefinitely.
+52:     currentUserId.value = await _session.readUserId().timeout(
+53:           const Duration(seconds: 5),
+54:           onTimeout: () => null,
+55:         );
+56:     await refresh();
+57:   }
+58: 
+59:   Future<void> refresh() async {
+60:     companies.value = await _db.allCompanies();
+61:     reviews.value = await _db.allReviews();
+62:     final owner = currentUserId.value;
+63:     if (owner == null) {
+64:       _evaluations.value = [];
+65:       return;
+========== lib/data/database.dart ==========
+510:         where: 'company_id = ?',
+511:         whereArgs: [companyId],
+512:         orderBy: 'created_at DESC');
+513:     return rows.map(ReviewEntity.fromMap).toList();
+514:   }
+515: 
+516:   Future<ReviewEntity?> reviewById(int id) async {
+517:     final rows =
+518:         await db.query('reviews', where: 'id = ?', whereArgs: [id], limit: 1);
+519:     return rows.isEmpty ? null : ReviewEntity.fromMap(rows.first);
+520:   }
+521: 
+522:   Future<int> countForUserAtCompany(int companyId, int userId,
+523:       {int exceptId = 0}) async {
+524:     final rows = await db.rawQuery(
+525:       'SELECT COUNT(*) AS count FROM reviews WHERE company_id = ? AND user_id = ? AND id != ?',
+526:       [companyId, userId, exceptId],
+527:     );
+528:     return (rows.first['count'] as num?)?.toInt() ?? 0;
+529:   }
+530: 
+531:   Future<int> insertReview(ReviewEntity review) =>
+532:       db.insert('reviews', review.toMap()..remove('id'));
+533: 
+534:   Future<int> updateReview(ReviewEntity review) =>
+535:       db.update('reviews', review.toMap()..remove('id'),
+536:           where: 'id = ?', whereArgs: [review.id]);
+537: 
+538:   Future<int> deleteReview(int id, int userId) => db.delete('reviews',
+539:       where: 'id = ? AND user_id = ?', whereArgs: [id, userId]);
+540: 
+541:   /// Atomic helpful-vote toggle; the denormalised counter stays in sync.
+542:   Future<bool> toggleHelpfulVote(int reviewId, int userId) async {
+543:     return transaction((tx) async {
+544:       final existing = await tx.query(
+545:         'review_helpful_votes',
+546:         where: 'review_id = ? AND user_id = ?',
+547:         whereArgs: [reviewId, userId],
+548:         limit: 1,
+549:       );
+550:       if (existing.isNotEmpty) {
+551:         await tx.delete(
+552:           'review_helpful_votes',
+553:           where: 'review_id = ? AND user_id = ?',
+554:           whereArgs: [reviewId, userId],
+555:         );

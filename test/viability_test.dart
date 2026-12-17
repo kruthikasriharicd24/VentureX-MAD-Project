@@ -1,181 +1,155 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:venturex/data/models.dart';
-import 'package:venturex/logic/sentiment.dart';
+import 'package:venturex/logic/area_fit.dart';
 import 'package:venturex/logic/types.dart';
-import 'package:venturex/logic/viability.dart';
+import 'package:venturex/logic/viability_engine.dart';
 
-CompanyEntity company(int id, String name,
-        {String category = 'EdTech', String description = 'A learning platform'}) =>
-    CompanyEntity(
-      id: id,
-      name: name,
-      normalizedName: name.toLowerCase(),
-      category: category,
-      description: description,
-      website: '',
-      createdAt: 0,
-    );
-
-ReviewEntity review(int id, int companyId, int rating, String text, String aspects) =>
-    ReviewEntity(
-      id: id,
-      companyId: companyId,
-      userId: id + 100,
-      rating: rating,
-      title: 'Review $id',
-      text: text,
-      aspects: aspects,
-      sentimentScore: SentimentScorer.score(text),
-      createdAt: 0,
-      updatedAt: 0,
-    );
-
-EvaluationInput input(String name, String problem,
-        {double budget = 80000, int team = 3}) =>
+EvaluationInput _idea({
+  String name = 'Study Loop',
+  String category = 'EdTech',
+  String problem = 'Students need affordable exam practice and lessons.',
+  String audience = 'College students',
+  String revenue = 'Monthly subscription',
+  double budget = 120000,
+  int team = 3,
+}) =>
     EvaluationInput(
       ideaName: name,
-      category: 'EdTech',
+      category: category,
       problemStatement: problem,
-      targetAudience: 'College students',
-      revenueModel: 'Freemium',
+      targetAudience: audience,
+      revenueModel: revenue,
       budget: budget,
       teamSize: team,
     );
 
 void main() {
   group('ViabilityEngine', () {
-    test('result with no data is still bounded and actionable', () {
-      final result = ViabilityEngine.evaluate(input('StudyLoop', 'A new idea'), [], []);
-      expect(result.breakdown.viability, inInclusiveRange(0.0, 100.0));
-      expect(['Go', 'Tweak', 'Reconsider'], contains(result.verdict));
+    test('weights exactly five explainable factors into a bounded score', () {
+      final result = ViabilityEngine.evaluate(_idea());
+      final factors = result.factors;
+      final weightedScore = factors.fold<double>(
+        0,
+        (sum, factor) => sum + factor.score * factor.weight,
+      );
+
+      expect(factors, hasLength(5));
+      expect(factors.map((factor) => factor.name), [
+        'Market demand',
+        'Problem match',
+        'Room to stand out',
+        'Area fit',
+        'Founder readiness',
+      ]);
+      expect(factors.fold<double>(0, (sum, factor) => sum + factor.weight),
+          closeTo(1, 0.0001));
+      expect(result.breakdown.viability, closeTo(weightedScore, 0.0001));
+      expect(result.breakdown.viability, inInclusiveRange(0, 100));
+      expect(
+          result.factors.every((factor) => factor.reason.isNotEmpty), isTrue);
+    });
+
+    test('EdTech and FinTech ideas produce different scores', () {
+      final edtech = ViabilityEngine.evaluate(_idea(
+        category: 'EdTech',
+        problem:
+            'Students need affordable exam practice, tutoring and language lessons.',
+        audience: 'Rural high school students',
+      ));
+      final fintech = ViabilityEngine.evaluate(_idea(
+        name: 'Merchant Wallet',
+        category: 'FinTech',
+        problem:
+            'Small merchants need quick payments, cashflow credit and loan tracking.',
+        audience: 'Small business merchants',
+      ));
+
+      expect(
+        (edtech.breakdown.viability - fintech.breakdown.viability).abs(),
+        greaterThan(3),
+      );
+    });
+
+    test('rural AgriTech and metro food ideas rank different cities', () {
+      final rural = AreaFitEngine.rankCities(
+        category: 'AgriTech',
+        targetAudience: 'Rural farmers',
+      );
+      final metro = AreaFitEngine.rankCities(
+        category: 'FoodTech',
+        targetAudience: 'Urban commuters ordering meals',
+      );
+
+      expect(rural.first.city, isNot(metro.first.city));
+      expect(
+        rural.take(3).map((city) => city.city).toList(),
+        isNot(metro.take(3).map((city) => city.city).toList()),
+      );
+    });
+
+    test('zero reviews still yields a score and lowers confidence only', () {
+      final result = ViabilityEngine.evaluate(_idea());
+
+      expect(result.categoryReviewCount, 0);
+      expect(result.breakdown.viability, inInclusiveRange(0, 100));
+      expect(result.confidenceLow, lessThanOrEqualTo(result.confidenceHigh));
+      expect(result.confidenceLevel, isNotEmpty);
+      expect(['High', 'Medium', 'Low'], contains(result.confidenceLevel));
       expect(result.recommendations, isNotEmpty);
+      expect(result.bestFitCities, hasLength(3));
     });
 
-    test('demand grows with review volume and rating', () {
-      final base = ViabilityEngine.evaluate(input('StudyLoop', 'A new idea'), [], []);
-      final companies = [company(1, 'Coursera')];
-      final reviews = List.generate(
-        30,
-        (i) => review(i + 1, 1, 5, 'Excellent reliable service', 'ux'),
-      );
-      final result =
-          ViabilityEngine.evaluate(input('StudyLoop', 'A new idea'), companies, reviews);
-      expect(result.breakdown.marketDemand,
-          greaterThan(base.breakdown.marketDemand));
+    test('category-matched need words improve problem match', () {
+      final matched = ViabilityEngine.evaluate(_idea(
+        problem:
+            'Students struggle with exam practice, affordable tutoring and lessons.',
+      ));
+      final vague = ViabilityEngine.evaluate(_idea(
+        problem: 'I want to build a new platform for people.',
+      ));
+
+      expect(matched.breakdown.painPointGap,
+          greaterThan(vague.breakdown.painPointGap));
     });
 
-    test('matching problem raises pain point gap', () {
-      final companies = [company(1, 'Coursera')];
-      final reviews = List.generate(
-        10,
-        (i) => review(
-          i + 1,
-          1,
-          2,
-          'The pricing is expensive and the subscription fee is too high',
-          'price',
+    test('local feedback adds a bounded demand bonus', () {
+      final withoutReviews = ViabilityEngine.evaluate(_idea());
+      final withReviews = ViabilityEngine.evaluate(
+        _idea(),
+        reviewEvidence: const LocalReviewEvidence(
+          count: 5,
+          averageSentiment: 0.8,
+          complaintTexts: ['Exam lessons are hard to find'],
         ),
       );
-      final matching = ViabilityEngine.evaluate(
-          input('StudyLoop',
-              'Students face expensive pricing and hidden subscription fees for exam practice.'),
-          companies,
-          reviews);
-      final unrelated = ViabilityEngine.evaluate(
-          input('FoodRunner', 'Late food delivery and courier tracking problems.'),
-          companies,
-          reviews);
-      expect(matching.breakdown.painPointGap,
-          greaterThan(unrelated.breakdown.painPointGap));
+
+      expect(withReviews.breakdown.marketDemand,
+          greaterThan(withoutReviews.breakdown.marketDemand));
+      expect(
+          withReviews.breakdown.marketDemand -
+              withoutReviews.breakdown.marketDemand,
+          lessThanOrEqualTo(5));
     });
 
-    test('similar competitors raise saturation', () {
-      final companies = List.generate(
-        8,
-        (i) => company(i + 1, 'Clone $i',
-            description: 'affordable adaptive exam preparation courses for college students'),
+    test('founder readiness reflects budget and team inputs', () {
+      final early = ViabilityEngine.evaluate(
+        _idea(budget: 1000, team: 1),
       );
-      final saturated =
-          ViabilityEngine.evaluate(input('StudyLoop', 'A new idea'), companies, []);
-      final empty = ViabilityEngine.evaluate(input('StudyLoop', 'A new idea'), [], []);
-      expect(saturated.breakdown.competitionSaturation,
-          greaterThan(empty.breakdown.competitionSaturation));
-    });
-
-    test('strong signals produce Go verdict', () {
-      final companies = [company(1, 'Coursera')];
-      final reviews = <ReviewEntity>[
-        ...List.generate(
-          40,
-          (i) => review(i + 1, 1, 5, 'Excellent reliable service and intuitive app',
-              'ux,reliability'),
-        ),
-        ...List.generate(
-          5,
-          (i) => review(i + 100, 1, 2,
-              'The pricing is expensive and the subscription fees are too high', 'price'),
-        ),
-      ];
-      final result = ViabilityEngine.evaluate(
-          input(
-            'StudyLoop',
-            'Students face expensive pricing and hidden subscription fees for exam practice.',
-          ),
-          companies,
-          reviews);
-      expect(result.verdict, 'Go');
-      expect(result.breakdown.viability, greaterThanOrEqualTo(70));
-    });
-
-    test('weak signals produce Reconsider verdict', () {
-      final companies = List.generate(
-        8,
-        (i) => company(i + 1, 'Clone $i',
-            description: 'affordable adaptive exam preparation courses for college students'),
+      final ready = ViabilityEngine.evaluate(
+        _idea(budget: 200000, team: 4),
       );
-      final result = ViabilityEngine.evaluate(
-          input('StudyLoop', 'A new idea', budget: 100, team: 1), companies, []);
-      expect(result.verdict, 'Reconsider');
+      expect(ready.breakdown.founderReadiness,
+          greaterThan(early.breakdown.founderReadiness));
     });
 
-    test('feasibility rewards budget and team', () {
-      final weak = ViabilityEngine.evaluate(
-          input('StudyLoop', 'A new idea', budget: 1000, team: 1), [], []);
-      final strong = ViabilityEngine.evaluate(
-          input('StudyLoop', 'A new idea', budget: 200000, team: 4), [], []);
-      expect(strong.breakdown.feasibility, greaterThan(weak.breakdown.feasibility));
-    });
+    test('competitors and recommendations come from bundled snapshots', () {
+      final result = ViabilityEngine.evaluate(_idea());
 
-    test('result carries recommendations competitors and pain points', () {
-      final companies = [company(1, 'Coursera'), company(2, 'Udemy')];
-      final reviews = [
-        review(1, 1, 2, 'The pricing is expensive and support ignored my ticket',
-            'price,support'),
-        review(2, 2, 2, 'The app is buggy and the interface is confusing', 'ux'),
-      ];
-      final result = ViabilityEngine.evaluate(
-          input('StudyLoop', 'Students face expensive pricing and buggy apps.'),
-          companies,
-          reviews);
       expect(result.competitors, isNotEmpty);
-      expect(result.competitors.length, lessThanOrEqualTo(3));
-      expect(result.painPoints, isNotEmpty);
-      expect(result.painPoints.length, lessThanOrEqualTo(3));
+      expect(result.competitors.length, lessThanOrEqualTo(5));
+      expect(result.competitors.every((item) => item.description.isNotEmpty),
+          isTrue);
       expect(result.recommendations, isNotEmpty);
-      expect(result.formula, contains('0.30'));
-      expect(result.explanation, contains('EdTech'));
-    });
-
-    test('opportunity is complement of saturation', () {
-      final companies = List.generate(
-        3,
-        (i) => company(i + 1, 'Rival $i',
-            description: 'online courses and exam preparation for students'),
-      );
-      final result = ViabilityEngine.evaluate(
-          input('StudyLoop', 'Students need affordable exam practice.'), companies, []);
-      expect(result.breakdown.competitionSaturation + result.breakdown.opportunity,
-          closeTo(100.0, 0.01));
+      expect(result.formula, contains('25%'));
     });
   });
 }

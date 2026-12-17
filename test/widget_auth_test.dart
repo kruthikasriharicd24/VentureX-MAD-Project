@@ -17,8 +17,7 @@ Widget _wrap(Widget child) => MultiProvider(
     );
 
 Finder _field(String label) => find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField && widget.decoration?.labelText == label,
+      (widget) => widget is TextField && widget.decoration?.labelText == label,
     );
 
 TextField _controller(WidgetTester tester, String label) =>
@@ -44,17 +43,21 @@ void main() {
     expect(_controller(tester, 'Email').controller!.text, 'not-an-email');
   });
 
-  testWidgets('demo account shortcut fills the offline credentials',
+  testWidgets('login explains that Supabase configuration is required',
       (tester) async {
     await _prepare(tester);
     await tester.pumpWidget(_wrap(const AuthScreen(isRegister: false)));
 
-    await tester.tap(find.text('Use demo account'));
+    expect(find.text('Use demo account'), findsNothing);
+    expect(find.textContaining('Supabase is not configured'), findsWidgets);
+
+    await tester.enterText(_field('Email'), 'ava@example.com');
+    await tester.enterText(_field('Password'), 'Founder123');
+    await tester.tap(find.text('Sign in'));
     await tester.pump();
 
-    expect(_controller(tester, 'Email').controller!.text, 'demo@venturex.app');
-    expect(_controller(tester, 'Password').controller!.text, 'Demo1234');
-    expect(find.text('Enter a valid email address'), findsNothing);
+    expect(find.textContaining('Supabase is not configured'), findsWidgets);
+    expect(_controller(tester, 'Email').controller!.text, 'ava@example.com');
   });
 
   testWidgets('registration asks for confirmation and blocks a mismatch',
@@ -70,8 +73,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('Passwords do not match'), findsOneWidget);
-    expect(_controller(tester, 'Confirm password').controller!.text,
-        'Founder124');
+    expect(
+        _controller(tester, 'Confirm password').controller!.text, 'Founder124');
   });
 
   testWidgets('login exposes password recovery', (tester) async {

@@ -37,6 +37,10 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final settings = SettingsStore(prefs);
   await settings.load();
+  // A periodic analytics task registered by an earlier install can fire on
+  // boot. Clear the ready flag before the schema is touched so that worker
+  // cannot open SQLite while this isolate is creating/repairing it.
+  await prefs.setBool(AnalyticsCoordinator.workspaceReadyKey, false);
   final database = AppDatabase.instance;
   final session = SecureSession();
   final biometrics = BiometricService();
@@ -56,7 +60,12 @@ Future<void> main() async {
     biometrics: biometrics,
   );
 
-  final app = AppState(repository, settings: settings, supabase: supabase);
+  final app = AppState(
+    repository,
+    settings: settings,
+    supabase: supabase,
+    backend: backend,
+  );
   final analytics = AnalyticsCoordinator(settings);
 
   // Paint the branded splash before seeding SQLite. A first launch can insert
@@ -76,7 +85,12 @@ Future<void> main() async {
     // Finish local startup before WorkManager can touch the same SQLite file;
     // a background isolate opening a locked database made cold starts stall.
     await app.initialize();
-    analytics.initialize().catchError((Object _) {});
+    if (app.initialized) {
+      // Only mark the workspace ready (and schedule the cache task) once the
+      // database actually opened. A failed start keeps the flag false so a
+      // queued worker skips instead of racing the retry.
+      analytics.initialize().catchError((Object _) {});
+    }
   });
 }
 

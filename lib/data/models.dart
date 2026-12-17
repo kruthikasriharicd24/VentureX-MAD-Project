@@ -9,6 +9,10 @@ class UserEntity {
   final String displayName;
   final int createdAt;
 
+  /// Synthetic reviewers only exist to carry seeded feedback. They have no
+  /// usable password and are never offered as a sign-in option.
+  final bool isSynthetic;
+
   const UserEntity({
     this.id = 0,
     required this.email,
@@ -16,6 +20,7 @@ class UserEntity {
     required this.salt,
     required this.displayName,
     required this.createdAt,
+    this.isSynthetic = false,
   });
 
   factory UserEntity.fromMap(Map<String, Object?> map) => UserEntity(
@@ -25,6 +30,7 @@ class UserEntity {
         salt: map['salt'] as String? ?? '',
         displayName: map['display_name'] as String? ?? '',
         createdAt: (map['created_at'] as num?)?.toInt() ?? 0,
+        isSynthetic: ((map['is_synthetic'] as num?)?.toInt() ?? 0) == 1,
       );
 
   Map<String, Object?> toMap() => {
@@ -34,6 +40,7 @@ class UserEntity {
         'salt': salt,
         'display_name': displayName,
         'created_at': createdAt,
+        'is_synthetic': isSynthetic ? 1 : 0,
       };
 
   UserEntity copyWith({
@@ -43,6 +50,7 @@ class UserEntity {
     String? salt,
     String? displayName,
     int? createdAt,
+    bool? isSynthetic,
   }) =>
       UserEntity(
         id: id ?? this.id,
@@ -51,6 +59,7 @@ class UserEntity {
         salt: salt ?? this.salt,
         displayName: displayName ?? this.displayName,
         createdAt: createdAt ?? this.createdAt,
+        isSynthetic: isSynthetic ?? this.isSynthetic,
       );
 }
 
@@ -113,6 +122,10 @@ class ReviewEntity {
   final int updatedAt;
   final int helpfulCount;
 
+  /// True for seeded demonstration feedback. The UI labels these rows so a
+  /// synthetic review is never presented as a real customer quote.
+  final bool isSynthetic;
+
   const ReviewEntity({
     this.id = 0,
     required this.companyId,
@@ -125,6 +138,7 @@ class ReviewEntity {
     required this.createdAt,
     required this.updatedAt,
     this.helpfulCount = 0,
+    this.isSynthetic = false,
   });
 
   List<String> get aspectList => aspects
@@ -145,6 +159,7 @@ class ReviewEntity {
         createdAt: (map['created_at'] as num?)?.toInt() ?? 0,
         updatedAt: (map['updated_at'] as num?)?.toInt() ?? 0,
         helpfulCount: (map['helpful_count'] as num?)?.toInt() ?? 0,
+        isSynthetic: ((map['is_synthetic'] as num?)?.toInt() ?? 0) == 1,
       );
 
   Map<String, Object?> toMap() => {
@@ -159,6 +174,7 @@ class ReviewEntity {
         'created_at': createdAt,
         'updated_at': updatedAt,
         'helpful_count': helpfulCount,
+        'is_synthetic': isSynthetic ? 1 : 0,
       };
 }
 
@@ -176,10 +192,13 @@ class EvaluationEntity {
   final String revenueModel;
   final double budget;
   final int teamSize;
+  final String selectedCity;
   final double marketDemand;
   final double painPointGap;
   final double competitionSaturation;
   final double feasibility;
+  final double areaFit;
+  final double founderReadiness;
   final double viabilityScore;
   final String verdict;
   final String recommendations;
@@ -191,6 +210,12 @@ class EvaluationEntity {
   final String stability;
   final String sensitivity;
   final String themes;
+  final String? cloudId;
+  final int categoryReviewCount;
+  final int negativeReviewCount;
+  final String factorReasons;
+  final String confidenceLevel;
+  final String bestFitCities;
 
   const EvaluationEntity({
     this.id = 0,
@@ -202,10 +227,13 @@ class EvaluationEntity {
     required this.revenueModel,
     required this.budget,
     required this.teamSize,
+    this.selectedCity = '',
     required this.marketDemand,
     required this.painPointGap,
     required this.competitionSaturation,
     required this.feasibility,
+    this.areaFit = 0,
+    this.founderReadiness = 0,
     required this.viabilityScore,
     required this.verdict,
     required this.recommendations,
@@ -217,9 +245,59 @@ class EvaluationEntity {
     this.stability = 'Medium',
     this.sensitivity = '',
     this.themes = '',
+    this.cloudId,
+    this.categoryReviewCount = 0,
+    this.negativeReviewCount = 0,
+    this.factorReasons = '',
+    this.confidenceLevel = 'Low',
+    this.bestFitCities = '',
   });
 
-  factory EvaluationEntity.fromMap(Map<String, Object?> map) => EvaluationEntity(
+  EvaluationEntity copyWith({
+    int? id,
+    int? userId,
+    String? cloudId,
+    int? categoryReviewCount,
+    int? negativeReviewCount,
+  }) =>
+      EvaluationEntity(
+        id: id ?? this.id,
+        userId: userId ?? this.userId,
+        ideaName: ideaName,
+        category: category,
+        problemStatement: problemStatement,
+        targetAudience: targetAudience,
+        revenueModel: revenueModel,
+        budget: budget,
+        teamSize: teamSize,
+        selectedCity: selectedCity,
+        marketDemand: marketDemand,
+        painPointGap: painPointGap,
+        competitionSaturation: competitionSaturation,
+        feasibility: feasibility,
+        areaFit: areaFit,
+        founderReadiness: founderReadiness,
+        viabilityScore: viabilityScore,
+        verdict: verdict,
+        recommendations: recommendations,
+        competitors: competitors,
+        painPoints: painPoints,
+        createdAt: createdAt,
+        confidenceLow: confidenceLow,
+        confidenceHigh: confidenceHigh,
+        stability: stability,
+        sensitivity: sensitivity,
+        themes: themes,
+        cloudId: cloudId ?? this.cloudId,
+        categoryReviewCount: categoryReviewCount ?? this.categoryReviewCount,
+        negativeReviewCount: negativeReviewCount ?? this.negativeReviewCount,
+        factorReasons: factorReasons,
+        confidenceLevel: confidenceLevel,
+        bestFitCities: bestFitCities,
+      );
+
+  factory EvaluationEntity.fromMap(Map<String, Object?> map) =>
+      EvaluationEntity(
         id: (map['id'] as num?)?.toInt() ?? 0,
         userId: (map['user_id'] as num?)?.toInt() ?? 0,
         ideaName: map['idea_name'] as String? ?? '',
@@ -229,11 +307,14 @@ class EvaluationEntity {
         revenueModel: map['revenue_model'] as String? ?? '',
         budget: (map['budget'] as num?)?.toDouble() ?? 0.0,
         teamSize: (map['team_size'] as num?)?.toInt() ?? 0,
+        selectedCity: map['selected_city'] as String? ?? '',
         marketDemand: (map['market_demand'] as num?)?.toDouble() ?? 0.0,
         painPointGap: (map['pain_point_gap'] as num?)?.toDouble() ?? 0.0,
         competitionSaturation:
             (map['competition_saturation'] as num?)?.toDouble() ?? 0.0,
         feasibility: (map['feasibility'] as num?)?.toDouble() ?? 0.0,
+        areaFit: (map['area_fit'] as num?)?.toDouble() ?? 0.0,
+        founderReadiness: (map['founder_readiness'] as num?)?.toDouble() ?? 0.0,
         viabilityScore: (map['viability_score'] as num?)?.toDouble() ?? 0.0,
         verdict: map['verdict'] as String? ?? '',
         recommendations: map['recommendations'] as String? ?? '',
@@ -245,6 +326,14 @@ class EvaluationEntity {
         stability: map['stability'] as String? ?? 'Medium',
         sensitivity: map['sensitivity'] as String? ?? '',
         themes: map['themes'] as String? ?? '',
+        cloudId: map['cloud_id'] as String?,
+        categoryReviewCount:
+            (map['category_review_count'] as num?)?.toInt() ?? -1,
+        negativeReviewCount:
+            (map['negative_review_count'] as num?)?.toInt() ?? -1,
+        factorReasons: map['factor_reasons'] as String? ?? '',
+        confidenceLevel: map['confidence_level'] as String? ?? 'Low',
+        bestFitCities: map['best_fit_cities'] as String? ?? '',
       );
 
   Map<String, Object?> toMap() => {
@@ -257,10 +346,13 @@ class EvaluationEntity {
         'revenue_model': revenueModel,
         'budget': budget,
         'team_size': teamSize,
+        'selected_city': selectedCity,
         'market_demand': marketDemand,
         'pain_point_gap': painPointGap,
         'competition_saturation': competitionSaturation,
         'feasibility': feasibility,
+        'area_fit': areaFit,
+        'founder_readiness': founderReadiness,
         'viability_score': viabilityScore,
         'verdict': verdict,
         'recommendations': recommendations,
@@ -272,6 +364,12 @@ class EvaluationEntity {
         'stability': stability,
         'sensitivity': sensitivity,
         'themes': themes,
+        'cloud_id': cloudId,
+        'category_review_count': categoryReviewCount,
+        'negative_review_count': negativeReviewCount,
+        'factor_reasons': factorReasons,
+        'confidence_level': confidenceLevel,
+        'best_fit_cities': bestFitCities,
       };
 }
 
@@ -339,15 +437,17 @@ class IdeaFormState {
   final String revenueModel;
   final String budget;
   final String teamSize;
+  final String selectedCity;
 
   const IdeaFormState({
     this.ideaName = '',
-    this.category = 'EdTech',
+    this.category = '',
     this.problemStatement = '',
     this.targetAudience = '',
     this.revenueModel = '',
     this.budget = '',
     this.teamSize = '',
+    this.selectedCity = '',
   });
 
   IdeaFormState copyWith({
@@ -358,6 +458,7 @@ class IdeaFormState {
     String? revenueModel,
     String? budget,
     String? teamSize,
+    String? selectedCity,
   }) =>
       IdeaFormState(
         ideaName: ideaName ?? this.ideaName,
@@ -367,6 +468,7 @@ class IdeaFormState {
         revenueModel: revenueModel ?? this.revenueModel,
         budget: budget ?? this.budget,
         teamSize: teamSize ?? this.teamSize,
+        selectedCity: selectedCity ?? this.selectedCity,
       );
 
   static const demo = IdeaFormState(
